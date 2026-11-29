@@ -55,7 +55,7 @@ jobs:
           make -C metis-lang metisc
       - name: the road tests (the family through METIS_HOME, road-family s-f62c0ed8)
         run: |
-          python -m pip install -q pyyaml pytest -e ./metispy -e metis-worlds/libs/semantic-world
+          python -m pip install -q pyyaml pytest aiohttp -e ./metispy -e metis-worlds/libs/semantic-world   # aiohttp: metis-agent's runtime feed (installed --no-deps below)
           python -m pip install -q --no-deps -e metis-agent/py
           cd metis-worlds && METIS_HOME="$GITHUB_WORKSPACE/metis-catalog/domains/road" python -m pytest -q road/tests
       # scenario-catalog step 5 (SCENARIO-CARD §6c): the REGRESSION set on the exerciser; a regression card not at pass
@@ -120,7 +120,7 @@ jobs:
           python-version: "3.12"
       - name: alfworld's bundle (its sources the generator's, its link the golden)
         run: |
-          python -m pip install -q pyyaml pytest -e ./metispy -e metis-worlds/libs/semantic-world
+          python -m pip install -q pyyaml pytest aiohttp -e ./metispy -e metis-worlds/libs/semantic-world   # aiohttp: metis-agent's runtime feed (installed --no-deps below)
           cd metis-worlds/alfworld
           METISC="$GITHUB_WORKSPACE/metis-lang/src/metisc" python -m pytest -q tests/test_bundle.py
           cd domains/hier
