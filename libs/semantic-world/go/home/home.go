@@ -118,6 +118,7 @@ type Home struct {
 	runFrom map[string]float64     // unit → since when it is surely running
 	feedUp  bool
 	live    float64 // when live time began (Live: after her log's replay; 0: not yet): the mood since then is new
+	lastAt  float64 // the latest event applied (Apply): live time begins after it
 	last    float64
 	started bool
 	therm   map[string][2]string // room → temperature, humidity entities
@@ -224,7 +225,16 @@ func New(m *Map, p Params) *Home {
 
 // Entries are an entry's attributes (the entity ids it is read from).
 // Live marks when live time began (after her log's replay at a start): a mood set from then on is new (mood_new).
-func (h *Home) Live(now float64) { h.live = now }
+// Live time is after every event applied so far, whatever the caller's clock (none: 0).
+func (h *Home) Live(now float64) {
+	if now <= h.lastAt {
+		now = math.Nextafter(h.lastAt, math.Inf(1))
+	}
+	if now <= 0 {
+		now = math.SmallestNonzeroFloat64
+	}
+	h.live = now
+}
 
 func (h *Home) Entries(id string) map[string]string {
 	e := h.W.Entries[id]

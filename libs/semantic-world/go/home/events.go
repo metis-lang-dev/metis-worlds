@@ -64,6 +64,9 @@ type Out struct {
 
 // Apply folds one event into the world.
 func (h *Home) Apply(ev Event) (Out, error) {
+	if ev.At > h.lastAt {
+		h.lastAt = ev.At
+	}
 	n := len(h.W.Surprises)
 	var out Out
 	switch ev.Kind {

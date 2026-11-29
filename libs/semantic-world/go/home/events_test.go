@@ -234,13 +234,13 @@ func TestANewMoodIsOneSetSinceLiveTime(t *testing.T) {
 	// her log's replay: the mood set the evening before
 	h.Apply(Event{At: 1, Kind: "set", ID: "home", Var: "mood", Value: "sleep", Member: "scenes"})
 	h.Apply(Event{At: 2, Kind: "settle"})
-	h.Live(10) // live time begins
-	out, _ := h.Apply(Event{At: 11, Kind: "settle"})
+	h.Live(0) // live time begins, after the replay (no clock: 0)
+	out, _ := h.Apply(Event{At: 3, Kind: "settle"})
 	if got := strings.Join(out.Lines["music"], " "); strings.Contains(got, "home_mood_new(yes, sleep)") {
 		t.Fatalf("the replayed mood is new: %q", got)
 	}
-	h.Apply(Event{At: 12, Kind: "set", ID: "home", Var: "mood", Value: "cozy", Member: "scenes"})
-	out, _ = h.Apply(Event{At: 13, Kind: "settle"})
+	h.Apply(Event{At: 4, Kind: "set", ID: "home", Var: "mood", Value: "cozy", Member: "scenes"})
+	out, _ = h.Apply(Event{At: 5, Kind: "settle"})
 	if got := strings.Join(out.Lines["music"], " "); !strings.Contains(got, "+home_mood_new(yes, cozy) 1") {
 		t.Fatalf("a mood set since: %q", got)
 	}
