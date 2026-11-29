@@ -219,3 +219,29 @@ func TestTheHomesModeIsAPort(t *testing.T) {
 		t.Fatal("a mode there is not")
 	}
 }
+
+// The mood replayed before live time began is no new mood; one set after it is (her start is no mood change).
+func TestANewMoodIsOneSetSinceLiveTime(t *testing.T) {
+	m, err := LoadMap("../testdata/home.wired.map.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(m, DefaultParams)
+	if err := h.B.Join(&sw.Manifest{Name: "music", Levels: map[string]sw.LevelSpec{"home_mood_new": {
+		From: map[string]string{"belief": "mood_new"}, At: []float64{0.5}, Names: []string{"no", "yes"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	// her log's replay: the mood set the evening before
+	h.Apply(Event{At: 1, Kind: "set", ID: "home", Var: "mood", Value: "sleep", Member: "scenes"})
+	h.Apply(Event{At: 2, Kind: "settle"})
+	h.Live(10) // live time begins
+	out, _ := h.Apply(Event{At: 11, Kind: "settle"})
+	if got := strings.Join(out.Lines["music"], " "); strings.Contains(got, "home_mood_new(yes, sleep)") {
+		t.Fatalf("the replayed mood is new: %q", got)
+	}
+	h.Apply(Event{At: 12, Kind: "set", ID: "home", Var: "mood", Value: "cozy", Member: "scenes"})
+	out, _ = h.Apply(Event{At: 13, Kind: "settle"})
+	if got := strings.Join(out.Lines["music"], " "); !strings.Contains(got, "+home_mood_new(yes, cozy) 1") {
+		t.Fatalf("a mood set since: %q", got)
+	}
+}

@@ -117,6 +117,7 @@ type Home struct {
 	out     map[string]*[2]float64 // unit → the last outside reading not yet folded in, and when
 	runFrom map[string]float64     // unit → since when it is surely running
 	feedUp  bool
+	live    float64 // when live time began (Live: after her log's replay; 0: not yet): the mood since then is new
 	last    float64
 	started bool
 	therm   map[string][2]string // room → temperature, humidity entities
@@ -222,6 +223,9 @@ func New(m *Map, p Params) *Home {
 }
 
 // Entries are an entry's attributes (the entity ids it is read from).
+// Live marks when live time began (after her log's replay at a start): a mood set from then on is new (mood_new).
+func (h *Home) Live(now float64) { h.live = now }
+
 func (h *Home) Entries(id string) map[string]string {
 	e := h.W.Entries[id]
 	if e.Attrs == nil {
@@ -599,6 +603,23 @@ func (h *Home) ports() {
 				return v.P(a[0]), v.Src.Kind != "prior"
 			}})
 	}
+	// mood_new: the home's mood only when it was set since live time began (Live), so a mood replayed from her log at
+	// a start is no new mood: her music and glow express a mood once, when it comes (nina, 2026-11-29: "when you
+	// start Nina, the radio is always playing")
+	h.B.Offer(&sw.Port{Name: "mood_new", One: "M", Src: func([]string) sw.Source { return w.Var("home", "mood").Src },
+		Keys: func() [][]string {
+			out := make([][]string, len(Moods))
+			for i, v := range Moods {
+				out[i] = []string{v}
+			}
+			return out
+		}, P: func(a []string) (float64, bool) {
+			v := w.Var("home", "mood")
+			if h.live == 0 || v.At < h.live {
+				return 0, v.Src.Kind != "prior"
+			}
+			return v.P(a[0]), v.Src.Kind != "prior"
+		}})
 	rooms := keys(m.Rooms)
 	below := func(name, th string, def float64, below bool) func([]string) (float64, bool) {
 		return func(a []string) (float64, bool) {
