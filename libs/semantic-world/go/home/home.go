@@ -514,6 +514,13 @@ func (h *Home) gaussKnown(id, name string) (*sw.Var, bool) {
 	return v, v != nil && v.G.Known && v.G.Sd() <= h.P.Untrack
 }
 
+// humidityKnown: a room's humidity and whether it can still be said (the port humid and State's reading alike: the
+// rules' level and the host's humidity_unknown must not both be missing as a reading ages).
+func (h *Home) humidityKnown(room string) (*sw.Var, bool) {
+	v := h.W.Var(room, "humidity")
+	return v, v != nil && v.G.Known && v.G.Sd() <= 5
+}
+
 func (h *Home) ports() {
 	w, m := h.W, h.M
 	one := func(ids []string) func() [][]string {
@@ -647,8 +654,8 @@ func (h *Home) ports() {
 	h.B.Offer(&sw.Port{Name: "cold", Keys: one(rooms), Src: srcOf("temperature"), P: below("temperature", "room_cold_c", 19, true)})
 	h.B.Offer(&sw.Port{Name: "warm", Keys: one(rooms), Src: srcOf("temperature"), P: below("temperature", "room_warm_c", 26, false)})
 	h.B.Offer(&sw.Port{Name: "humid", Keys: one(rooms), Src: srcOf("humidity"), P: func(a []string) (float64, bool) {
-		v := w.Var(a[0], "humidity")
-		if !v.G.Known || v.G.Sd() > 5 {
+		v, ok := h.humidityKnown(a[0])
+		if !ok {
 			return 0, false
 		}
 		return 1 - v.G.PBelow(m.th("humid_pct", 65)), true
@@ -803,7 +810,7 @@ func (h *Home) State() State {
 		}
 		if v, known := h.gaussKnown(r, "temperature"); known {
 			c := &Climate{C: math.Round(v.G.Mean*10) / 10}
-			if hv := w.Var(r, "humidity"); hv.G.Known {
+			if hv, ok := h.humidityKnown(r); ok {
 				x := math.Round(hv.G.Mean)
 				c.RH = &x
 			}

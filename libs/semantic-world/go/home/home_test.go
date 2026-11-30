@@ -1,6 +1,8 @@
 package home
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -160,6 +162,56 @@ func TestThermometerFiltersAndLevels(t *testing.T) {
 	}
 	if h.State().Climate["r2"].C != 18.3 || h.State().Climate["r1"] != nil {
 		t.Fatal(h.State().Climate)
+	}
+}
+
+// TestHumidityKnownAlike: the rules' level (the port humid: damp(…)) and the host's reading (State's RH: none is
+// humidity_unknown) call a humidity known or not at the same moment, as it ages beside a fresh temperature. An old one
+// was still a reading and no longer a level (2026-12-01): a rule over "a level, or unknown" found neither.
+func TestHumidityKnownAlike(t *testing.T) {
+	h := wired(t)
+	f := filepath.Join(t.TempDir(), "domain.yaml") // the comfort package's damp (nina-ha-plugin domains/comfort)
+	if err := os.WriteFile(f, []byte("program: comfort.llp\nclock: {beats: 1, period: 1}\nbeliefs: {humid_b: {port: humid}}\n"+
+		"levels: {damp: {from: {belief: humid}, at: [0.5, 0.9], names: [dry, maybe_humid, humid]}}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	man, err := sw.ReadManifest(f, "comfort")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.B.Join(man); err != nil {
+		t.Fatal(err)
+	}
+	check := func(now float64) (level, reading bool) {
+		h.Ingest(st("sensor.lab_temperature", "21.0"), now)
+		h.Settle(now)
+		for a, on := range h.B.LevelAtoms("comfort") {
+			level = level || on && strings.HasPrefix(a, "damp(") && strings.HasSuffix(a, "r2)")
+		}
+		c := h.State().Climate["r2"]
+		if c == nil {
+			t.Fatalf("at %v s: no climate beside a fresh temperature", now)
+		}
+		return level, c.RH != nil
+	}
+	if l, r := check(0); l || r {
+		t.Fatalf("before any reading: level %v, reading %v", l, r)
+	}
+	h.Ingest(st("sensor.lab_humidity", "70"), 60)
+	known, unknown := 0, 0
+	for now := 60.0; now <= 6000; now += 60 {
+		l, r := check(now)
+		if l != r {
+			t.Fatalf("%v s after the reading: level %v, reading %v", now-60, l, r)
+		}
+		if l {
+			known++
+		} else {
+			unknown++
+		}
+	}
+	if known == 0 || unknown == 0 {
+		t.Fatalf("the reading never aged in this test: known %d, unknown %d", known, unknown)
 	}
 }
 
