@@ -9,7 +9,7 @@ source:
   license: "metis-worlds, ours"
 patches: []
 tags: [junction-priority, turning-left]
-exercises: "planner yield_zone under by_rule (the oncoming car has the way); yield_game_* / go_game_* where it hesitates (by_game)"
+exercises: "planner yield_zone under by_rule (the oncoming car has the way); yield_game_* / accel_game_* where it hesitates (by_game)"
 map: {world: intersection}
 dt: 0.1
 ticks: 500

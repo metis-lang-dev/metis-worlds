@@ -50,3 +50,35 @@ def test_the_crosser_who_keeps_coming_turns_the_zone_by_game():
     assert game and all("believed(a1,l0)" in f and "level_belief(a1,l0,high)" in f for f in game)
     assert "by_rule(nextzone)" in fs[0] and "by_rule(nextzone)" in fs[-1]
     assert not [f for f in fs if "by_game(nextzone)" in f and "by_rule(nextzone)" in f]
+
+
+# ── the planner has the game's rules, and each of them is a command the host takes ──
+
+ROAD = Path(__file__).resolve().parents[1]
+
+
+def _family():
+    import os
+    if not os.environ.get("METIS_HOME"):
+        import road_host
+        road_host.set_family_home()
+    return Path(os.environ["METIS_HOME"])
+
+
+def test_the_planner_includes_the_games_rules():
+    """The host states by_game(nextzone) and so withholds by_rule: without levelk.llp the planner has no rule for such a
+    zone at all (yield_zone and keep_cross read by_rule). It was so until 2026-12-01."""
+    import re
+    text = (ROAD / "domains/planner/planner.llp").read_text()
+    assert re.search(r'^include "levelk\.llp"\.', text, re.M)
+
+
+def test_every_rule_of_the_game_is_a_command_the_host_takes():
+    """A rule whose first word is no command fires and reaches nothing: go_game_* did (accel_game_* since metis-catalog
+    22a418b)."""
+    import re
+    import restrict
+    rules = re.findall(r"^\s*(\w+) \[dyn\] :", (_family() / "levelk.llp").read_text(), re.M)
+    assert len(rules) == 9
+    assert [r for r in rules if restrict.command(r) is None] == []
+    assert {restrict.command(r)[0] for r in rules} == {"yield", "accel", "keep"}
