@@ -33,6 +33,9 @@ import (
 // member has seen), so a beat's reads are part of applying the settle and come back in Out: a
 // host must take its members' lines from there and never call Board.Lines or Board.Wake itself.
 type Event struct {
+	// Seq is the event's number in the host's log, which the host sets after it is appended, and again on a replay:
+	// never part of what is kept (receipts.go).
+	Seq    int64    `json:"-"`
 	At     float64  `json:"at"`
 	Kind   string   `json:"kind"`
 	HA     *HAState `json:"ha,omitempty"`
@@ -55,6 +58,7 @@ type Event struct {
 
 // Out is what applying an event produced: outputs, recomputed by a replay, never read back.
 type Out struct {
+	Receipts  []Receipt           // what became of numbered commands (receipts.go; none when they are off)
 	Surprises []sw.Surprise       // the surprises this event raised
 	Wake      map[string]bool     // settle: the members that beat
 	Lines     map[string][]string // settle: each member's do-lines (one level atom per known key)
@@ -115,7 +119,7 @@ func (h *Home) Apply(ev Event) (Out, error) {
 	case "feed_down":
 		h.FeedDown(ev.At)
 	case "command":
-		if err := h.Command(ev.ID, ev.Var, ev.Value, ev.At); err != nil {
+		if err := h.command(ev.ID, ev.Var, ev.Value, ev.Seq, ev.At); err != nil {
 			return out, err
 		}
 	case "report":
@@ -165,6 +169,7 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		return out, fmt.Errorf("home: unknown event kind %q", ev.Kind)
 	}
 	out.Surprises = append(out.Surprises, h.W.Surprises[n:]...)
+	out.Receipts, h.receipts = h.receipts, nil
 	return out, nil
 }
 
@@ -172,7 +177,10 @@ func (h *Home) Apply(ev Event) (Out, error) {
 // and the adapter's own state (the commands awaiting read-back, the radars, the outside readings).
 // It is a sorted text walk over values (fmt prints maps sorted and a float in its shortest exact
 // form, NaN included), never over pointers.
-func (h *Home) Hash() string {
+func (h *Home) Hash() string { return h.hash(true) }
+
+// hash: with the commands' numbers, or without them, as it is when receipts are off.
+func (h *Home) hash(numbers bool) string {
 	h.W.Lock()
 	defer h.W.Unlock()
 	d := sha256.New()
@@ -199,6 +207,9 @@ func (h *Home) Hash() string {
 	for _, k := range allKeys(h.pend) {
 		x := h.pend[k]
 		p("P %s %s %v %s\n", k, x.value, x.deadline, x.held)
+	}
+	if numbers {
+		p("%s", h.sentText())
 	}
 	for _, k := range allKeys(h.radar) {
 		p("R %s %v\n", k, *h.radar[k])

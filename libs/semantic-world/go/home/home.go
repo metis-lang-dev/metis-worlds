@@ -90,6 +90,9 @@ type HAState struct {
 	EntityID   string         `json:"entity_id"`
 	State      string         `json:"state"`
 	Attributes map[string]any `json:"attributes"`
+	// Updated: when Home Assistant took the reading (seconds), only for receipts (receipts.go). Not its own name,
+	// last_updated: a state is decoded straight into this, and with receipts off nothing more may be kept of it.
+	Updated float64 `json:"updated,omitempty"`
 }
 
 type pending struct {
@@ -111,18 +114,23 @@ type Home struct {
 	P  Params
 	by map[string][]func(st *HAState, now float64) // entity → handlers
 
-	pend    map[string]*pending // var key → a command awaiting read-back
-	fans    map[string][2]string
-	radar   map[string]*radar
-	out     map[string]*[2]float64 // unit → the last outside reading not yet folded in, and when
-	runFrom map[string]float64     // unit → since when it is surely running
-	feedUp  bool
-	live    float64 // when live time began (Live: after her log's replay; 0: not yet): the mood since then is new
-	lastAt  float64 // the latest event applied (Apply): live time begins after it
-	last    float64
-	started bool
-	therm   map[string][2]string // room → temperature, humidity entities
-	due     []sw.Sched           // the schedule's firings since the last settle event's Out
+	pend map[string]*pending // var key → a command awaiting read-back
+	// Receipts turns them on (receipts.go): before the first event, and the same on a replay.
+	Receipts bool
+	sent     map[string]sentCmd // var key → the number of the command in pend
+	receipts []Receipt          // since the last Out
+	readAt   float64            // the time of the reading being folded in (0: none known)
+	fans     map[string][2]string
+	radar    map[string]*radar
+	out      map[string]*[2]float64 // unit → the last outside reading not yet folded in, and when
+	runFrom  map[string]float64     // unit → since when it is surely running
+	feedUp   bool
+	live     float64 // when live time began (Live: after her log's replay; 0: not yet): the mood since then is new
+	lastAt   float64 // the latest event applied (Apply): live time begins after it
+	last     float64
+	started  bool
+	therm    map[string][2]string // room → temperature, humidity entities
+	due      []sw.Sched           // the schedule's firings since the last settle event's Out
 }
 
 var onoff = []string{"on", "off"}
@@ -139,7 +147,7 @@ var Settable = map[string]bool{"home.mode": true, "home.mood": true}
 
 func New(m *Map, p Params) *Home {
 	h := &Home{M: m, W: sw.New(), P: p, by: map[string][]func(*HAState, float64){},
-		pend: map[string]*pending{}, fans: map[string][2]string{}, radar: map[string]*radar{},
+		pend: map[string]*pending{}, sent: map[string]sentCmd{}, fans: map[string][2]string{}, radar: map[string]*radar{},
 		out: map[string]*[2]float64{}, runFrom: map[string]float64{}, therm: map[string][2]string{}}
 	h.B = sw.NewBoard(h.W)
 	w := h.W
@@ -299,14 +307,22 @@ func (h *Home) reach(id string, st *HAState, now float64) bool {
 func (h *Home) reading(id, name, value string, s sw.Source, now float64) {
 	k := sw.Key(id, name)
 	if pd := h.pend[k]; pd != nil {
-		if value == pd.value { // obeyed: the command confirmed
+		if value == pd.value && h.late(k) && now < pd.deadline { // from before the command: believed, and it still waits
+			pd.held = value
+		} else if value == pd.value && !h.late(k) { // obeyed: the command confirmed
 			delete(h.pend, k)
+			h.end(k, pd.value, Confirmed, now)
 		} else if now < pd.deadline { // still obeying: held, not folded
 			pd.held = value
 			return
 		} else {
-			h.W.Surprised("probabilistic", k, fmt.Sprintf("commanded %s, reads %s after %.0f s", pd.value, value, h.P.Grace), now)
+			if value == pd.value {
+				h.W.Surprised("probabilistic", k, fmt.Sprintf("commanded %s, no newer reading after %.0f s", pd.value, h.P.Grace), now)
+			} else {
+				h.W.Surprised("probabilistic", k, fmt.Sprintf("commanded %s, reads %s after %.0f s", pd.value, value, h.P.Grace), now)
+			}
 			delete(h.pend, k)
+			h.end(k, pd.value, Expired, now)
 		}
 	}
 	h.W.ObserveCat(id, name, value, h.P.R, h.P.Mix, s, now)
@@ -363,9 +379,11 @@ func (h *Home) Ingest(st HAState, now float64) {
 	h.W.Lock()
 	defer h.W.Unlock()
 	h.feedUp = true
+	h.readAt = st.Updated
 	for _, f := range h.by[st.EntityID] {
 		f(&st, now)
 	}
+	h.readAt = 0
 }
 
 // FeedDown: Home Assistant is unreachable; nothing can be read until the next Ingest.
@@ -385,6 +403,11 @@ func (h *Home) FeedDown(now float64) {
 // Command is the host's own command (metis-home's Do, a tool call): its prediction written at once
 // (p 0.9, source command), read back after Grace.
 func (h *Home) Command(id, name, value string, now float64) error {
+	return h.command(id, name, value, 0, now)
+}
+
+// command: the same, with its number (0: none).
+func (h *Home) command(id, name, value string, seq int64, now float64) error {
 	h.W.Lock()
 	defer h.W.Unlock()
 	v := h.W.Var(id, name)
@@ -393,7 +416,14 @@ func (h *Home) Command(id, name, value string, now float64) error {
 	}
 	bel := sw.Likelihood(v.Values, value, 0.9)
 	h.W.SetCat(id, name, bel, sw.Source{Kind: "command", Who: "metis-home"}, now)
-	h.pend[sw.Key(id, name)] = &pending{value: value, deadline: now + h.P.Grace}
+	k := sw.Key(id, name)
+	if old := h.pend[k]; old != nil {
+		h.end(k, old.value, Replaced, now)
+	}
+	h.pend[k] = &pending{value: value, deadline: now + h.P.Grace}
+	if h.Receipts && seq > 0 {
+		h.sent[k] = sentCmd{seq, now}
+	}
 	return nil
 }
 
@@ -461,8 +491,12 @@ func (h *Home) tick(dt, now float64) {
 		} else if pd.held == "" {
 			w.Surprised("probabilistic", k, fmt.Sprintf("commanded %s, no reading after %.0f s", pd.value, h.P.Grace), now)
 			w.Var(id, n).Unsure = true
+		} else if _, waits := h.sent[k]; waits { // its value was read, only from before it
+			w.Surprised("probabilistic", k, fmt.Sprintf("commanded %s, no newer reading after %.0f s", pd.value, h.P.Grace), now)
+			w.Var(id, n).Unsure = true
 		}
 		delete(h.pend, k)
+		h.end(k, pd.value, Expired, now)
 	}
 	for _, u := range keys(h.M.Units) {
 		run := w.Var(u, "power").P("on") >= 0.9 && w.Var(u, "power").Src.Kind == "sensor"

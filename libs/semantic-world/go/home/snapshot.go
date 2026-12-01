@@ -3,7 +3,9 @@ package home
 import (
 	"bytes"
 	"encoding/gob"
+	"errors"
 	"fmt"
+	"io"
 
 	sw "github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
 )
@@ -46,7 +48,7 @@ type radarSnap struct {
 
 // Snapshot is the world's state, to Restore later into a world built the same way.
 func (h *Home) Snapshot() ([]byte, error) {
-	hash := h.Hash()
+	hash := h.hash(false) // the numbers are kept apart (below)
 	h.W.Lock()
 	defer h.W.Unlock()
 	s := snapshot{Entries: h.W.Entries, Where: h.W.Where, Surprises: h.W.Surprises, Now: h.W.Now, Taste: h.W.Taste, Sched: h.W.Sched, Board: h.B.Snap(),
@@ -64,8 +66,16 @@ func (h *Home) Snapshot() ([]byte, error) {
 		}
 	}
 	var b bytes.Buffer
-	if err := gob.NewEncoder(&b).Encode(s); err != nil {
+	e := gob.NewEncoder(&b)
+	if err := e.Encode(s); err != nil {
 		return nil, err
+	}
+	// a second value, and no new field above: gob writes a type's field names, so one would change every snapshot. A
+	// reader that does not know it stops after the first.
+	if h.Receipts {
+		if err := e.Encode(h.sent); err != nil {
+			return nil, err
+		}
 	}
 	return b.Bytes(), nil
 }
@@ -74,8 +84,20 @@ func (h *Home) Snapshot() ([]byte, error) {
 // joined); the world's hash after it must be the snapshot's, or nothing is kept.
 func (h *Home) Restore(b []byte) error {
 	var s snapshot
-	if err := gob.NewDecoder(bytes.NewReader(b)).Decode(&s); err != nil {
+	dec := gob.NewDecoder(bytes.NewReader(b))
+	if err := dec.Decode(&s); err != nil {
 		return err
+	}
+	sent := map[string]sentCmd{}
+	if h.Receipts { // none in a snapshot from before: its commands have no number, and get no receipt
+		if err := dec.Decode(&sent); err != nil && !errors.Is(err, io.EOF) {
+			return err
+		}
+		for k := range sent {
+			if _, ok := s.Pend[k]; !ok {
+				return fmt.Errorf("the snapshot has a number for %s, and no command that waits", k)
+			}
+		}
 	}
 	// gob drops empty maps: a writer must find them made
 	for _, e := range s.Entries {
@@ -155,7 +177,7 @@ func (h *Home) Restore(b []byte) error {
 	if h.fans == nil {
 		h.fans = map[string][2]string{}
 	}
-	if got := h.Hash(); got != s.Hash {
+	if got := h.hash(false); got != s.Hash {
 		h.W.Lock()
 		h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched = oldE, oldW, oldS, oldN, oldT, oldQ
 		h.W.Unlock()
@@ -164,6 +186,7 @@ func (h *Home) Restore(b []byte) error {
 		h.feedUp, h.last, h.started = oldFU, oldL, oldSt
 		return fmt.Errorf("the restored world's hash is %s, the snapshot's %s", got, s.Hash)
 	}
+	h.sent, h.receipts = sent, nil
 	return nil
 }
 
