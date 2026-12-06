@@ -250,3 +250,19 @@ func (s *Watches) HashText() string {
 	}
 	return b.String()
 }
+
+// Reading is what the watch reads of V now (its Is the reading it had before, for the margin): the same reading a
+// test of the world takes at a moment, so a routine's condition and its moment never disagree about a belief.
+func (w Watch) Reading(v *Var) string { return w.reading(v) }
+
+// VarOf is the world's variable for a key (entry.variable), nil when it has none: under the world's lock.
+func (w *World) VarOf(key string) *Var {
+	id, name, ok := strings.Cut(key, ".")
+	if !ok {
+		return nil
+	}
+	if e := w.Entries[id]; e != nil {
+		return e.Vars[name]
+	}
+	return nil
+}
