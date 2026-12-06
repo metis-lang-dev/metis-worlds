@@ -443,7 +443,7 @@ func (h *Home) Settle(now float64) {
 	if dt > 0 {
 		h.tick(dt, now)
 	}
-	h.due = append(h.due, h.W.Sched.Settle(now)...) // the settle event hands them out (Out.Due)
+	h.due = append(h.due, h.W.Sched.Settle(now)...)                      // the settle event hands them out (Out.Due)
 	h.changed = append(h.changed, h.W.Watches.Settle(h.W.VarOf, now)...) // … and these (Out.Changed)
 	h.B.Settle()
 }
