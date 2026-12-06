@@ -321,3 +321,35 @@ that fell due and moved on before its reader beat would be lost as a level.
 
 The world never reads a clock. A replay recomputes the firings but never delivers them again (an `Out` is never
 read back).
+
+## 10. The watches (`semworld/watch.go`)
+
+The schedule's twin (Nina's routines, 2026-12-06). The schedule hands its owner a moment in time; a watch hands
+its owner a moment of change. A member sets a watch for one of its own handles on one variable of the world
+(`watch`: owner, slot, the variable's key), and cancels it (`unwatch`). A watch is one of three kinds:
+
+- a change of reading, optionally only from one reading or to one;
+- a quantity crossing a level (`above` or `below`), its readings `in` and `out`;
+- an occurrence: the variable was written anew, whatever its value (no from, no to, no threshold).
+
+**A watch reads the belief, never a raw value.** A categorical reads as its likeliest value once that is likelier
+than not by the margin; a binary reads `yes` or `no` with the margin around one half as its hysteresis; a
+quantity's margin is in its own unit. An unsure variable, or an undecided belief, has no reading, and no reading
+is not a change: the watch keeps the last reading it had. So a lost sensor fires nothing, one that comes back as
+it was fires nothing, and one that comes back changed fires.
+
+**A change is a moment, not a level.** The world looks at its watches at its settle, after the beat's evidence
+is in, and hands each firing to its owner exactly once, in the settle event's `Out.Changed`, as it hands a due
+time in `Out.Due`. What already held when the watch was set is its starting point and fires nothing.
+
+**Held for a time.** The change starts a count; the watch fires when the reading has stayed that long. A change
+back, or a lost reading, drops the count (an unsure hold is no hold).
+
+**Once.** A watch marked once goes when it fires (a run waiting for one change).
+
+**What it is part of:** the world's fold (the events, the hash and the snapshot) and `RestoreTaste`, as the
+schedule is. A world with no watch hashes as before. A replay recomputes the firings but never delivers them
+again.
+
+Her own state needs no signal of its own: a failed call is a `strain` event, the strain is a variable of the
+world, and a watch on it is "when her voice goes offline" (`home/watch_test.go`).

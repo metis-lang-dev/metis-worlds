@@ -65,7 +65,7 @@ func TestWithReceiptsOffNothingChanges(t *testing.T) {
 		}
 	}
 	const file = "testdata/receipts-off.json"
-	if os.Getenv("RECEIPTS_OFF_RECORD") != "" { // only ever with the code from before receipts
+	if os.Getenv("RECEIPTS_OFF_RECORD") != "" { // only ever with the code from before receipts (2026-12-06: the shape alone gained the watches, by hand: an older snapshot has none and restores to the same hash)
 		snap, err := h.Snapshot()
 		if err != nil {
 			t.Fatal(err)

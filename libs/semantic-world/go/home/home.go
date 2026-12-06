@@ -131,6 +131,7 @@ type Home struct {
 	started  bool
 	therm    map[string][2]string // room → temperature, humidity entities
 	due      []sw.Sched           // the schedule's firings since the last settle event's Out
+	changed  []sw.Changed         // the watches' firings since the last settle event's Out
 }
 
 var onoff = []string{"on", "off"}
@@ -443,6 +444,13 @@ func (h *Home) Settle(now float64) {
 		h.tick(dt, now)
 	}
 	h.due = append(h.due, h.W.Sched.Settle(now)...) // the settle event hands them out (Out.Due)
+	h.changed = append(h.changed, h.W.Watches.Settle(func(key string) *sw.Var {
+		id, name, _ := strings.Cut(key, ".")
+		if e := h.W.Entries[id]; e != nil {
+			return e.Vars[name]
+		}
+		return nil
+	}, now)...) // … and these (Out.Changed)
 	h.B.Settle()
 }
 
