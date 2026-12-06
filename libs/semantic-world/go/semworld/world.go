@@ -308,6 +308,58 @@ func (w *World) Report(person, id, name, value string, r float64, ref string, no
 	return w.ObserveCat(id, name, value, r, 0, Source{Kind: "person", Who: person, Ref: ref}, now), nil
 }
 
+// GoalOf names the variable that keeps a person's goal for a quantity, beside the quantity itself.
+func GoalOf(name string) string { return name + "_goal" }
+
+// Aim is a person's word about what a quantity should be (a setpoint: "21 in the bedroom"): kept beside the
+// quantity as its own variable, exact, with who said it and when. It is not evidence about the quantity and is
+// never fused with a reading; a later word replaces it. Only a quantity (a continuous variable) has a goal, and
+// never by the assistant's own word. → changed.
+func (w *World) Aim(person, id, name string, z float64, ref string, now float64) (bool, error) {
+	if person == "" || person == "assistant" {
+		return false, fmt.Errorf("semworld: the assistant's own words are no goal")
+	}
+	q := w.Var(id, name)
+	if q == nil || q.Kind != VGauss {
+		return false, fmt.Errorf("semworld: no quantity %s", Key(id, name))
+	}
+	e := w.Entries[id]
+	v := e.Vars[GoalOf(name)]
+	if v == nil {
+		v = &Var{Kind: VGauss}
+		e.Vars[GoalOf(name)] = v
+	}
+	same := v.G.Known && v.G.Mean == z
+	v.G = Gauss{Mean: z, Known: true}
+	v.At, v.Src, v.Unsure = now, Source{Kind: "person", Who: person, Ref: ref}, false
+	if !same {
+		w.changed(id, GoalOf(name), v)
+	}
+	return !same, nil
+}
+
+// Unaim takes a quantity's goal back (the person's word again). → there was one.
+func (w *World) Unaim(id, name string, now float64) bool {
+	e := w.Entries[id]
+	if e == nil || e.Vars[GoalOf(name)] == nil {
+		return false
+	}
+	v := e.Vars[GoalOf(name)]
+	delete(e.Vars, GoalOf(name))
+	v.G.Known = false
+	w.changed(id, GoalOf(name), v)
+	return true
+}
+
+// Goal: the goal a person set for a quantity, and whether there is one.
+func (w *World) Goal(id, name string) (float64, bool) {
+	v := w.Var(id, GoalOf(name))
+	if v == nil || !v.G.Known {
+		return 0, false
+	}
+	return v.G.Mean, true
+}
+
 // Conclude is a Metis member's write: a fact it asserts (or retracts) about an entry, kept on the
 // member's own inferred entry ("metis.<member>"), never fused into a sensed variable (a conclusion
 // drawn from the world is not new evidence about it). → changed.

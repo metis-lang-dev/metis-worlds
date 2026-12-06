@@ -680,7 +680,14 @@ func (h *Home) ports() {
 			if !ok {
 				return 0, false
 			}
-			p := v.G.PBelow(m.th(th, def))
+			at := m.th(th, def)
+			// with a person's goal for the room, cold and warm are measured from it: under it or over it by the margin
+			if g, ok := w.Goal(a[0], name); ok {
+				if at = g + m.th("goal_margin_c", 1); below {
+					at = g - m.th("goal_margin_c", 1)
+				}
+			}
+			p := v.G.PBelow(at)
 			if !below {
 				p = 1 - p
 			}
@@ -694,7 +701,11 @@ func (h *Home) ports() {
 		if !ok {
 			return 0, false
 		}
-		return 1 - v.G.PBelow(m.th("humid_pct", 65)), true
+		at := m.th("humid_pct", 65)
+		if g, ok := w.Goal(a[0], "humidity"); ok {
+			at = g + m.th("goal_margin_pct", 5)
+		}
+		return 1 - v.G.PBelow(at), true
 	}})
 	h.B.Offer(&sw.Port{Name: "out_cold", Keys: one(units), Src: srcOf("outside"), P: func(a []string) (float64, bool) {
 		v, ok := h.gaussKnown(a[0], "outside")
