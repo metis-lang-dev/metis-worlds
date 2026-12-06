@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"sort"
+	"strconv"
 
 	sw "github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
 )
@@ -18,6 +19,7 @@ import (
 //	feed_down                 FeedDown
 //	command    ID Var Value   Command (the host's prediction, written before the device call)
 //	report     Person ID Var Value Ref   World.Report (a person's word)
+//	aim        Person ID Var Value Ref   World.Aim (a person's goal for a quantity; Value "": taken back)
 //	conclude   Member Fact On Rule       World.Conclude (a Metis member's fact)
 //	strain     ID Value Ref              Strain (the assistant's own service, ID, is VALUE: well | busy |
 //	                                     tired | offline; an API error's kind, Ref its gist)
@@ -144,6 +146,20 @@ func (h *Home) Apply(ev Event) (Out, error) {
 	case "report":
 		h.W.Lock()
 		_, err := h.W.Report(ev.Person, ev.ID, ev.Var, ev.Value, 0, ev.Ref, ev.At)
+		h.W.Unlock()
+		if err != nil {
+			return out, err
+		}
+	case "aim": // a person's goal for a quantity ("21 in the bedroom"); no value: the goal is taken back
+		h.W.Lock()
+		var err error
+		if ev.Value == "" {
+			h.W.Unaim(ev.ID, ev.Var, ev.At)
+		} else if z, perr := strconv.ParseFloat(ev.Value, 64); perr != nil {
+			err = fmt.Errorf("home: a goal is a number, not %q", ev.Value)
+		} else {
+			_, err = h.W.Aim(ev.Person, ev.ID, ev.Var, z, ev.Ref, ev.At)
+		}
 		h.W.Unlock()
 		if err != nil {
 			return out, err
