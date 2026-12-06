@@ -28,6 +28,8 @@ import (
 //	curious    Delta          Taste.Curious (how often the home tries something new on purpose)
 //	schedule   Sched          Schedule.Set (a member's entry: one-shot, or periodic by a cron spec or a period)
 //	unschedule Member ID      Schedule.Cancel (the member's entry for its slot ID)
+//	watch      Watch          Watches.Set (a member's watch on one variable: a change, a threshold, an occurrence)
+//	unwatch    Member ID      Watches.Cancel (the member's watch for its slot ID)
 //
 // Reading the board changes it (Lines retracts the previous level atoms, Wake records what a
 // member has seen), so a beat's reads are part of applying the settle and come back in Out: a
@@ -54,6 +56,8 @@ type Event struct {
 	Delta float64     `json:"delta,omitempty"`
 	// the schedule
 	Sched *sw.Sched `json:"sched,omitempty"`
+	// the watches
+	Watch *sw.Watch `json:"watch,omitempty"`
 }
 
 // Out is what applying an event produced: outputs, recomputed by a replay, never read back.
@@ -64,6 +68,7 @@ type Out struct {
 	Lines     map[string][]string // settle: each member's do-lines (one level atom per known key)
 	Projected []sw.Line           // settle: the world's lines for the LLMs
 	Due       []sw.Sched          // settle: the schedule's entries that fell due, each to its owner once
+	Changed   []sw.Changed        // settle: the watches that fired, each to its owner once
 }
 
 // Apply folds one event into the world.
@@ -116,6 +121,20 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		h.W.Lock()
 		h.W.Sched.Cancel(ev.Member, ev.ID)
 		h.W.Unlock()
+	case "watch":
+		if ev.Watch == nil {
+			return out, fmt.Errorf("home: watch without a watch")
+		}
+		h.W.Lock()
+		err := h.W.Watches.Set(*ev.Watch)
+		h.W.Unlock()
+		if err != nil {
+			return out, err
+		}
+	case "unwatch":
+		h.W.Lock()
+		h.W.Watches.Cancel(ev.Member, ev.ID)
+		h.W.Unlock()
 	case "feed_down":
 		h.FeedDown(ev.At)
 	case "command":
@@ -158,6 +177,8 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		h.W.Lock()
 		out.Due = h.due
 		h.due = nil
+		out.Changed = h.changed
+		h.changed = nil
 		out.Wake, out.Lines = map[string]bool{}, map[string][]string{}
 		for _, m := range h.B.Members() {
 			out.Lines[m] = h.B.Lines(m)
@@ -202,6 +223,7 @@ func (h *Home) hash(numbers bool) string {
 	p("S %v\nN %v\n", w.Surprises, w.Now)
 	p("%s", w.Taste.HashText())
 	p("%s", w.Sched.HashText())
+	p("%s", w.Watches.HashText())
 	b := h.B.State()
 	p("B %v %v %v %v %v %v\n", b.Levels, b.C, b.Last, b.PV, b.Seen, b.Beat)
 	for _, k := range allKeys(h.pend) {

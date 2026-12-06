@@ -23,6 +23,7 @@ type snapshot struct {
 	Now       float64
 	Taste     *sw.Taste
 	Sched     *sw.Schedule
+	Watches   *sw.Watches
 	Board     sw.BoardSnap
 	Pend      map[string]pendSnap
 	Radar     map[string]radarSnap
@@ -51,7 +52,7 @@ func (h *Home) Snapshot() ([]byte, error) {
 	hash := h.hash(false) // the numbers are kept apart (below)
 	h.W.Lock()
 	defer h.W.Unlock()
-	s := snapshot{Entries: h.W.Entries, Where: h.W.Where, Surprises: h.W.Surprises, Now: h.W.Now, Taste: h.W.Taste, Sched: h.W.Sched, Board: h.B.Snap(),
+	s := snapshot{Entries: h.W.Entries, Where: h.W.Where, Surprises: h.W.Surprises, Now: h.W.Now, Taste: h.W.Taste, Sched: h.W.Sched, Watches: h.W.Watches, Board: h.B.Snap(),
 		Pend: map[string]pendSnap{}, Radar: map[string]radarSnap{}, Out: map[string][2]float64{},
 		RunFrom: h.runFrom, FeedUp: h.feedUp, Last: h.last, Started: h.started, Fans: h.fans, Hash: hash}
 	for k, p := range h.pend {
@@ -152,8 +153,8 @@ func (h *Home) Restore(b []byte) error {
 	}
 	q := schedOf(s.Sched)
 	h.W.Lock()
-	oldE, oldW, oldS, oldN, oldT, oldQ := h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched
-	h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched = s.Entries, d, s.Surprises, s.Now, t, q
+	oldE, oldW, oldS, oldN, oldT, oldQ, oldX := h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched, h.W.Watches
+	h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched, h.W.Watches = s.Entries, d, s.Surprises, s.Now, t, q, watchesOf(s.Watches)
 	h.W.Unlock()
 	oldB := h.B.Snap()
 	h.B.SetSnap(s.Board)
@@ -179,7 +180,7 @@ func (h *Home) Restore(b []byte) error {
 	}
 	if got := h.hash(false); got != s.Hash {
 		h.W.Lock()
-		h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched = oldE, oldW, oldS, oldN, oldT, oldQ
+		h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched, h.W.Watches = oldE, oldW, oldS, oldN, oldT, oldQ, oldX
 		h.W.Unlock()
 		h.B.SetSnap(oldB)
 		h.pend, h.radar, h.out, h.runFrom, h.fans = oldP, oldR, oldO, oldRF, oldF
@@ -201,6 +202,7 @@ func (h *Home) RestoreTaste(b []byte) error {
 	if s.Sched != nil {
 		h.W.Lock()
 		h.W.Sched = schedOf(s.Sched)
+		h.W.Watches = watchesOf(s.Watches) // a watch on a variable the other map lacks has no reading, and waits
 		h.W.Unlock()
 	}
 	if s.Taste == nil {
@@ -220,6 +222,17 @@ func (h *Home) RestoreTaste(b []byte) error {
 	h.W.Taste = t
 	h.W.Unlock()
 	return nil
+}
+
+// watchesOf: a snapshot's watches, made whole (as schedOf).
+func watchesOf(x *sw.Watches) *sw.Watches {
+	if x == nil {
+		return sw.NewWatches()
+	}
+	if x.Entries == nil {
+		x.Entries = map[string]*sw.Watch{}
+	}
+	return x
 }
 
 // schedOf: a snapshot's schedule, made whole (gob drops an empty map; an older snapshot has none).

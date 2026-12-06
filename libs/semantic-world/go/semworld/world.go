@@ -117,14 +117,15 @@ type World struct {
 	Where     *Doc              `json:"where"` // things over places: the shared bayes core (road, room, grid)
 	Surprises []Surprise        `json:"surprises,omitempty"`
 	Now       float64           `json:"now"`
-	Taste     *Taste            `json:"taste"` // what the person likes (taste.go)
-	Sched     *Schedule         `json:"sched"` // what is due when (schedule.go)
+	Taste     *Taste            `json:"taste"`   // what the person likes (taste.go)
+	Sched     *Schedule         `json:"sched"`   // what is due when (schedule.go)
+	Watches   *Watches          `json:"watches"` // what changed (watch.go)
 	listeners []func(key string, v *Var)
 }
 
 // New is an empty world.
 func New() *World {
-	return &World{Entries: map[string]*Entry{}, Where: NewDoc(), Taste: NewTaste(), Sched: NewSchedule()}
+	return &World{Entries: map[string]*Entry{}, Where: NewDoc(), Taste: NewTaste(), Sched: NewSchedule(), Watches: NewWatches()}
 }
 
 // Lock and Unlock guard a sequence of reads (the projection, a port evaluation) against writers.
