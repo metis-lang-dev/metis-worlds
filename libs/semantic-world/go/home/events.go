@@ -20,6 +20,7 @@ import (
 //	command    ID Var Value   Command (the host's prediction, written before the device call)
 //	report     Person ID Var Value Ref   World.Report (a person's word)
 //	aim        Person ID Var Value Ref   World.Aim (a person's goal for a quantity; Value "": taken back)
+//	tell       Person ID Var Value Ref Until   World.Tell (a person's statement about an entry; Value "": taken back)
 //	conclude   Member Fact On Rule       World.Conclude (a Metis member's fact)
 //	strain     ID Value Ref              Strain (the assistant's own service, ID, is VALUE: well | busy |
 //	                                     tired | offline; an API error's kind, Ref its gist)
@@ -48,6 +49,7 @@ type Event struct {
 	Value  string   `json:"value,omitempty"`
 	Person string   `json:"person,omitempty"`
 	Ref    string   `json:"ref,omitempty"`
+	Until  float64  `json:"until,omitempty"` // tell: the statement's end (0: none)
 	Member string   `json:"member,omitempty"`
 	Fact   string   `json:"fact,omitempty"`
 	On     bool     `json:"on,omitempty"`
@@ -146,6 +148,18 @@ func (h *Home) Apply(ev Event) (Out, error) {
 	case "report":
 		h.W.Lock()
 		_, err := h.W.Report(ev.Person, ev.ID, ev.Var, ev.Value, 0, ev.Ref, ev.At)
+		h.W.Unlock()
+		if err != nil {
+			return out, err
+		}
+	case "tell": // a person's statement about an entry (who somebody is, their part here); no value: taken back
+		h.W.Lock()
+		var err error
+		if ev.Value == "" {
+			h.W.Untell(ev.ID, ev.Var)
+		} else {
+			_, err = h.W.Tell(ev.Person, ev.ID, ev.Var, ev.Value, ev.Ref, ev.Until, ev.At)
+		}
 		h.W.Unlock()
 		if err != nil {
 			return out, err
