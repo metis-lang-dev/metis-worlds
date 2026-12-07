@@ -87,15 +87,24 @@ func (h *Home) selfTick(dt float64) {
 		return
 	}
 	for _, name := range keys(e.Vars) {
+		if notStrain(name) {
+			continue
+		}
 		v := e.Vars[name]
 		top, _ := v.Top()
 		v.Cat = sw.Relax(strainRest, strainHalf[top])(v.Cat, dt)
 	}
 }
 
+// notStrain: a variable of hers that is no service's strain (the person's setting, her machine's temperature).
+func notStrain(name string) bool { return name == Narration || name == Machine || name == MachineLimit }
+
 func (h *Home) selfPhrase(e *sw.Entry, name string) (sw.Phrase, bool) {
 	if name == Narration {
 		return sw.Phrase{Subject: "what Nina may bring up by herself", Words: narrationWords}, true
+	}
+	if name == Machine || name == MachineLimit { // a quantity, said by her own line (machine.go)
+		return sw.Phrase{}, false
 	}
 	subject := map[string]string{"mind": "Nina's task model", "voice": "Nina's voice model",
 		"ears": "Nina's transcriber", "search": "Nina's web search"}[name]
@@ -116,7 +125,7 @@ func (h *Home) selfPort() {
 		}
 		var out [][]string
 		for _, s := range keys(e.Vars) {
-			if s == Narration {
+			if notStrain(s) {
 				continue
 			}
 			for _, k := range Strains[1:] {

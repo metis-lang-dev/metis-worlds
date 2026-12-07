@@ -24,6 +24,8 @@ import (
 //	conclude   Member Fact On Rule       World.Conclude (a Metis member's fact)
 //	link       Person ID Value Ref      Link (the device ID is VALUE's, as Person said; Value "": taken back, forgotten)
 //	seen       ID Value Ref             Seen (a linked device ID at VALUE dBm, via REF; unlinked: refused)
+//	machine    Value Ref Limit          SetMachine (the machine she runs on is at VALUE °C by sensor REF, against
+//	                                     LIMIT °C, the provider's setting: her own, never a room's)
 //	narration  Value Ref                SetNarration (what she may bring up by herself, the person's setting:
 //	                                     info | important | urgent | off; urgent and off are quiet)
 //	strain     ID Value Ref              Strain (the assistant's own service, ID, is VALUE: well | busy |
@@ -54,6 +56,7 @@ type Event struct {
 	Person string   `json:"person,omitempty"`
 	Ref    string   `json:"ref,omitempty"`
 	Until  float64  `json:"until,omitempty"` // tell: the statement's end (0: none)
+	Limit  float64  `json:"limit,omitempty"` // machine: the provider's limit (°C)
 	Member string   `json:"member,omitempty"`
 	Fact   string   `json:"fact,omitempty"`
 	On     bool     `json:"on,omitempty"`
@@ -192,6 +195,14 @@ func (h *Home) Apply(ev Event) (Out, error) {
 			return out, err
 		}
 		if err := h.Seen(ev.ID, x, ev.Ref, ev.At); err != nil {
+			return out, err
+		}
+	case "machine":
+		c, err := strconv.ParseFloat(ev.Value, 64)
+		if err != nil {
+			return out, fmt.Errorf("home: machine %q: not a temperature", ev.Value)
+		}
+		if err := h.SetMachine(c, ev.Limit, ev.Ref, ev.At); err != nil {
 			return out, err
 		}
 	case "narration":

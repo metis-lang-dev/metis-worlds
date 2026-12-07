@@ -716,6 +716,7 @@ func (h *Home) ports() {
 	}})
 	h.selfPort()
 	h.quietPort()
+	h.machinePort()
 	h.B.Offer(&sw.Port{Name: "day", Keys: func() [][]string { return [][]string{{}} }, Src: func([]string) sw.Source {
 		return w.Var("home", "sun").Src
 	}, P: func([]string) (float64, bool) {
@@ -728,7 +729,13 @@ func (h *Home) ports() {
 func (h *Home) Lines(now float64) []sw.Line {
 	h.W.Lock()
 	defer h.W.Unlock()
-	return sw.Project(h.W, now, h.phrase)
+	lines := sw.Project(h.W, now, h.phrase)
+	if t := h.machinePhrase(); t != "" { // a quantity of hers, against its limit (machine.go)
+		v := h.W.Var(Self, Machine)
+		p, _ := h.overheating()
+		lines = append(lines, sw.Line{Stream: "env", Key: Self + "." + Machine, Text: t, P: max(p, 1-p), Age: now - v.At, Src: v.Src.Kind})
+	}
+	return lines
 }
 
 var powerWords = map[string]map[string]string{
