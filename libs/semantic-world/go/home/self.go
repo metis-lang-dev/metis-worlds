@@ -94,6 +94,9 @@ func (h *Home) selfTick(dt float64) {
 }
 
 func (h *Home) selfPhrase(e *sw.Entry, name string) (sw.Phrase, bool) {
+	if name == Narration {
+		return sw.Phrase{Subject: "what Nina may bring up by herself", Words: narrationWords}, true
+	}
 	subject := map[string]string{"mind": "Nina's task model", "voice": "Nina's voice model",
 		"ears": "Nina's transcriber", "search": "Nina's web search"}[name]
 	if subject == "" {
@@ -113,6 +116,9 @@ func (h *Home) selfPort() {
 		}
 		var out [][]string
 		for _, s := range keys(e.Vars) {
+			if s == Narration {
+				continue
+			}
 			for _, k := range Strains[1:] {
 				out = append(out, []string{s, k})
 			}

@@ -22,6 +22,10 @@ import (
 //	aim        Person ID Var Value Ref   World.Aim (a person's goal for a quantity; Value "": taken back)
 //	tell       Person ID Var Value Ref Until   World.Tell (a person's statement about an entry; Value "": taken back)
 //	conclude   Member Fact On Rule       World.Conclude (a Metis member's fact)
+//	link       Person ID Value Ref      Link (the device ID is VALUE's, as Person said; Value "": taken back, forgotten)
+//	seen       ID Value Ref             Seen (a linked device ID at VALUE dBm, via REF; unlinked: refused)
+//	narration  Value Ref                SetNarration (what she may bring up by herself, the person's setting:
+//	                                     info | important | urgent | off; urgent and off are quiet)
 //	strain     ID Value Ref              Strain (the assistant's own service, ID, is VALUE: well | busy |
 //	                                     tired | offline; an API error's kind, Ref its gist)
 //	settle                    Settle, then every member's beat: Wake and Lines, in sorted order
@@ -176,6 +180,22 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		}
 		h.W.Unlock()
 		if err != nil {
+			return out, err
+		}
+	case "link":
+		if err := h.Link(ev.Person, ev.ID, ev.Value, ev.Ref, ev.At); err != nil {
+			return out, err
+		}
+	case "seen":
+		x, err := rssiOf(ev.Value)
+		if err != nil {
+			return out, err
+		}
+		if err := h.Seen(ev.ID, x, ev.Ref, ev.At); err != nil {
+			return out, err
+		}
+	case "narration":
+		if err := h.SetNarration(ev.Value, ev.Ref, ev.At); err != nil {
 			return out, err
 		}
 	case "strain":

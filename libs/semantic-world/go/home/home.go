@@ -715,6 +715,7 @@ func (h *Home) ports() {
 		return v.G.PBelow(m.th("outside_cold_c", 8)), true
 	}})
 	h.selfPort()
+	h.quietPort()
 	h.B.Offer(&sw.Port{Name: "day", Keys: func() [][]string { return [][]string{{}} }, Src: func([]string) sw.Source {
 		return w.Var("home", "sun").Src
 	}, P: func([]string) (float64, bool) {
