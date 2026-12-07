@@ -451,6 +451,7 @@ func (h *Home) Settle(now float64) {
 func (h *Home) tick(dt, now float64) {
 	w := h.W
 	h.selfTick(dt)
+	h.nearTick(dt, now)
 	vac := h.M.th("vacant_after_s", h.P.Vacate)
 	rate := (h.P.OnLogit - sw.LogOdds(0.3)) / vac // sure → 0.3 over vacant_after
 	for _, r := range keys(h.M.Rooms) {
@@ -717,6 +718,7 @@ func (h *Home) ports() {
 	h.selfPort()
 	h.quietPort()
 	h.machinePort()
+	h.nearPort()
 	h.B.Offer(&sw.Port{Name: "day", Keys: func() [][]string { return [][]string{{}} }, Src: func([]string) sw.Source {
 		return w.Var("home", "sun").Src
 	}, P: func([]string) (float64, bool) {
