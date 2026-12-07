@@ -55,3 +55,34 @@ func TestQuietIsThePersonsNarrationSetting(t *testing.T) {
 		}
 	}
 }
+
+// Do-not-disturb is another source of the same quiet: the person's switch or their phone's. Either asks it.
+func TestDoNotDisturbAsksQuietToo(t *testing.T) {
+	h := wired(t)
+	apply := func(e Event) {
+		t.Helper()
+		if _, err := h.Apply(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply(Event{At: 10, Kind: "narration", Value: "info", Ref: "settings"})
+	if p, _ := h.Quiet(); p != 0 {
+		t.Fatalf("anything worth saying: quiet %v", p)
+	}
+	apply(Event{At: 20, Kind: "dnd", Value: "on", Ref: "phone"})
+	if p, _ := h.Quiet(); p != 1 {
+		t.Fatalf("do not disturb: quiet %v", p)
+	}
+	apply(Event{At: 30, Kind: "dnd", Value: "off", Ref: "phone"})
+	if p, _ := h.Quiet(); p != 0 {
+		t.Fatalf("do not disturb off: quiet %v", p)
+	}
+	if _, err := h.Apply(Event{At: 40, Kind: "dnd", Value: "maybe"}); err == nil {
+		t.Fatal("neither on nor off, taken")
+	}
+	for _, l := range h.Lines(50) {
+		if strings.Contains(l.Text, "strain") || (strings.Contains(l.Key, "dnd") && strings.Contains(l.Text, "busy")) {
+			t.Fatalf("do-not-disturb read as a strain: %s", l.Text)
+		}
+	}
+}
