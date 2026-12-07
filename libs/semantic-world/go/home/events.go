@@ -26,6 +26,7 @@ import (
 //	seen       ID Value Ref             Seen (a linked device ID at VALUE dBm, via REF; unlinked: refused)
 //	machine    Value Ref Limit          SetMachine (the machine she runs on is at VALUE °C by sensor REF, against
 //	                                     LIMIT °C, the provider's setting: her own, never a room's)
+//	dnd        Value Ref                SetDND (do-not-disturb on | off, the person's switch or their phone's: quiet)
 //	narration  Value Ref                SetNarration (what she may bring up by herself, the person's setting:
 //	                                     info | important | urgent | off; urgent and off are quiet)
 //	strain     ID Value Ref              Strain (the assistant's own service, ID, is VALUE: well | busy |
@@ -205,6 +206,11 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		if err := h.SetMachine(c, ev.Limit, ev.Ref, ev.At); err != nil {
 			return out, err
 		}
+	case "dnd":
+		if ev.Value != "on" && ev.Value != "off" {
+			return out, fmt.Errorf("home: dnd %q: on or off", ev.Value)
+		}
+		h.SetDND(ev.Value == "on", ev.Ref, ev.At)
 	case "narration":
 		if err := h.SetNarration(ev.Value, ev.Ref, ev.At); err != nil {
 			return out, err

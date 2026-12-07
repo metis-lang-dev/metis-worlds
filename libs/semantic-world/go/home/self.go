@@ -97,11 +97,16 @@ func (h *Home) selfTick(dt float64) {
 }
 
 // notStrain: a variable of hers that is no service's strain (the person's setting, her machine's temperature).
-func notStrain(name string) bool { return name == Narration || name == Machine || name == MachineLimit }
+func notStrain(name string) bool {
+	return name == Narration || name == DND || name == Machine || name == MachineLimit
+}
 
 func (h *Home) selfPhrase(e *sw.Entry, name string) (sw.Phrase, bool) {
 	if name == Narration {
 		return sw.Phrase{Subject: "what Nina may bring up by herself", Words: narrationWords}, true
+	}
+	if name == DND {
+		return sw.Phrase{Subject: "do not disturb", Words: map[string]string{"on": "on: quiet is asked", "off": "off"}}, true
 	}
 	if name == Machine || name == MachineLimit { // a quantity, said by her own line (machine.go)
 		return sw.Phrase{}, false

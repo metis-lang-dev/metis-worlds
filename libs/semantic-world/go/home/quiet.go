@@ -49,17 +49,43 @@ func (h *Home) SetNarration(level, ref string, now float64) error {
 	return nil
 }
 
+// DND is do-not-disturb, on or off: a switch of the person's (her settings card, their phone's own do-not-disturb
+// reported by Nina Pocket), another source of the same quiet (the maintainer, 2026-12-07). Either asks it.
+const DND = "dnd"
+
+// SetDND: do-not-disturb is ON or not, by REF (where: the settings card, the phone).
+func (h *Home) SetDND(on bool, ref string, now float64) {
+	h.W.Lock()
+	defer h.W.Unlock()
+	w := h.W
+	if w.Entries[Self] == nil {
+		w.Add(&sw.Entry{ID: Self, Kind: sw.KAgent, Name: "Nina"})
+	}
+	if w.Var(Self, DND) == nil {
+		w.Declare(Self, DND, sw.VCat, []string{"on", "off"}, sw.Belief{"off": 1})
+	}
+	k := "off"
+	if on {
+		k = "on"
+	}
+	w.SetCat(Self, DND, sw.Belief{k: 1}, sw.Source{Kind: "person", Ref: ref}, now)
+}
+
 // quietPort: quiet, the probability that quiet is asked (narration urgent or off). Unknown until the person set it.
 func (h *Home) quietPort() {
 	w := h.W
 	h.B.Offer(&sw.Port{Name: "quiet", Keys: func() [][]string {
-		if w.Var(Self, Narration) == nil { // nothing set: no key (a world never told keeps its hash)
+		if w.Var(Self, Narration) == nil && w.Var(Self, DND) == nil { // nothing set: no key (a world never told keeps its hash)
 			return nil
 		}
 		return [][]string{{}}
 	}, Src: func([]string) sw.Source {
-		if v := w.Var(Self, Narration); v != nil {
-			return v.Src
+		n, d := w.Var(Self, Narration), w.Var(Self, DND)
+		if d != nil && (n == nil || d.At > n.At) {
+			return d.Src
+		}
+		if n != nil {
+			return n.Src
 		}
 		return sw.Source{}
 	}, P: func([]string) (float64, bool) { return h.quiet() }})
@@ -73,9 +99,16 @@ func (h *Home) Quiet() (float64, bool) {
 }
 
 func (h *Home) quiet() (float64, bool) {
-	v := h.W.Var(Self, Narration)
-	if v == nil {
+	n, d := h.W.Var(Self, Narration), h.W.Var(Self, DND)
+	if n == nil && d == nil {
 		return 0, false
 	}
-	return v.P("urgent") + v.P("off"), v.Src.Kind != "prior"
+	pn, pd := 0.0, 0.0
+	if n != nil {
+		pn = n.P("urgent") + n.P("off")
+	}
+	if d != nil {
+		pd = d.P("on")
+	}
+	return 1 - (1-pn)*(1-pd), true // either asks it
 }
