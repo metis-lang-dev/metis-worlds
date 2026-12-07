@@ -206,6 +206,12 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		if err := h.SetMachine(c, ev.Limit, ev.Ref, ev.At); err != nil {
 			return out, err
 		}
+	case "near":
+		rssi, err := strconv.Atoi(ev.Value)
+		if err != nil || ev.Ref == "" {
+			return out, fmt.Errorf("home: near %q by %q: an RSSI and the phone's name", ev.Value, ev.Ref)
+		}
+		h.SetNear(rssi, ev.Ref, ev.At)
 	case "dnd":
 		if ev.Value != "on" && ev.Value != "off" {
 			return out, fmt.Errorf("home: dnd %q: on or off", ev.Value)
