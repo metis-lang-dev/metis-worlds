@@ -55,4 +55,3 @@ func TestQuietIsThePersonsNarrationSetting(t *testing.T) {
 		}
 	}
 }
-
