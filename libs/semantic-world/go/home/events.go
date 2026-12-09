@@ -21,6 +21,9 @@ import (
 //	report     Person ID Var Value Ref   World.Report (a person's word)
 //	aim        Person ID Var Value Ref   World.Aim (a person's goal for a quantity; Value "": taken back)
 //	tell       Person ID Var Value Ref Until   World.Tell (a person's statement about an entry; Value "": taken back)
+//	state      Member ID Var Value Ref   World.State (a service's yes | no about an entry's variable, MEMBER the
+//	                                     service, REF its words: a held thing read again, stated.go)
+//	forget     ID                       World.Forget (an entry of services' statements, the thing no longer held)
 //	conclude   Member Fact On Rule       World.Conclude (a Metis member's fact)
 //	link       Person ID Value Ref      Link (the device ID is VALUE's, as Person said; Value "": taken back, forgotten)
 //	seen       ID Value Ref             Seen (a linked device ID at VALUE dBm, via REF; unlinked: refused)
@@ -168,6 +171,20 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		} else {
 			_, err = h.W.Tell(ev.Person, ev.ID, ev.Var, ev.Value, ev.Ref, ev.Until, ev.At)
 		}
+		h.W.Unlock()
+		if err != nil {
+			return out, err
+		}
+	case "state": // a service's yes | no about a thing it holds (stated.go)
+		h.W.Lock()
+		_, err := h.W.State(ev.Member, ev.ID, ev.Var, ev.Value, ev.Ref, ev.At)
+		h.W.Unlock()
+		if err != nil {
+			return out, err
+		}
+	case "forget": // an entry of services' statements, no longer held
+		h.W.Lock()
+		_, err := h.W.Forget(ev.ID, ev.At)
 		h.W.Unlock()
 		if err != nil {
 			return out, err
