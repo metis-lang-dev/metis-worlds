@@ -188,9 +188,13 @@ func New(m *Map, p Params) *Home {
 			room := r
 			h.on(e, func(st *HAState, now float64) { h.radarReading(room, st, now) })
 		}
-		var t struct{ Temperature, Humidity string }
+		var t struct{ Temperature, Humidity, Source string }
 		if json.Unmarshal(m.Thermometers[r], &t) == nil && t.Temperature != "" {
 			h.therm[r] = [2]string{t.Temperature, t.Humidity}
+			h.prov[r+".temperature"] = m.providerOf(t.Source) // a room's reading: its thermometer's provider
+			if t.Humidity != "" {
+				h.prov[r+".humidity"] = m.providerOf(t.Source)
+			}
 			room := r
 			h.on(t.Temperature, func(st *HAState, now float64) { h.gauss(room, "temperature", st, p.TempR, now) })
 			if t.Humidity != "" {
@@ -773,9 +777,9 @@ func (h *Home) phrase(e *sw.Entry, name string, v *sw.Var) (sw.Phrase, bool) {
 			return sw.Phrase{}, false
 		}
 		if name == "humidity" {
-			return sw.Phrase{Subject: e.Name + " humidity", Unit: "%"}, true
+			return sw.Phrase{Subject: h.deviceWhose(e.ID+".humidity", e.Name+" humidity"), Unit: "%"}, true
 		}
-		return sw.Phrase{Subject: e.Name + " temperature", Unit: " °C", Digits: 1}, true
+		return sw.Phrase{Subject: h.deviceWhose(e.ID+".temperature", e.Name+" temperature"), Unit: " °C", Digits: 1}, true
 	case e.Attrs["class"] == "plugin":
 		return h.pluginPhrase(e, name, v)
 	case e.Kind == sw.KDevice:

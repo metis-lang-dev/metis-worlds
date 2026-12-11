@@ -22,6 +22,7 @@ func pluginMap(t *testing.T, sources bool) *Home {
 	if sources {
 		m["provider"] = "ha"
 		m["lights"].(map[string]any)["l3"].(map[string]any)["source"] = "tuya"
+		m["thermometers"].(map[string]any)["r2"].(map[string]any)["source"] = "tuya" // the lab's thermometer too
 	}
 	f := filepath.Join(t.TempDir(), "home.map.json")
 	b, _ = json.Marshal(m)
@@ -37,7 +38,7 @@ func pluginMap(t *testing.T, sources bool) *Home {
 
 // A plugin's state is in her world (the user, 2026-12-11: "if Tuya is not logged in … the person, the director,
 // everybody knows the state of the plugin"): Tuya not signed in puts its own devices' feed down, says so in its line
-// and in theirs, and is on the port plugin(P, K); Home Assistant's devices are untouched; signed in again, its devices
+// and in theirs (its light's, its thermometer's), and is on the port plugin(P, K); Home Assistant's devices are untouched; signed in again, its devices
 // answer. A stopped module says so, and its link is not said beside it. CONTROLS: a world with no plugin event has no
 // plugin entry, and the providers named in the map change no hash.
 func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
@@ -58,6 +59,7 @@ func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
 		apply(Event{Kind: "ha_state", HA: &HAState{EntityID: "light.lab", State: "on"}})
 		apply(Event{Kind: "ha_state", HA: &HAState{EntityID: "fan.lab_supply_fan", State: "on", Attributes: map[string]any{"percentage": 50}}})
 		apply(Event{Kind: "ha_state", HA: &HAState{EntityID: "fan.lab_extract_fan", State: "on", Attributes: map[string]any{"percentage": 50}}})
+		apply(Event{Kind: "ha_state", HA: &HAState{EntityID: "sensor.lab_temperature", State: "21.0"}})
 		apply(Event{Kind: "settle"})
 	}
 	read()
@@ -84,6 +86,9 @@ func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
 	if l := line(h, at, "l3.power"); !strings.Contains(l, "its plugin tuya: not signed in") || !strings.Contains(l, "no fresh reading possible") {
 		t.Fatalf("its light's line: %q", l)
 	}
+	if l := line(h, at, "r2.temperature"); !strings.Contains(l, "lab temperature (its plugin tuya: not signed in") || !strings.Contains(l, "no fresh reading possible") {
+		t.Fatalf("its thermometer's line: %q", l)
+	}
 	if l := line(h, at, "u2.power"); strings.Contains(l, "plugin") {
 		t.Fatalf("Home Assistant's unit is told of Tuya: %q", l)
 	}
@@ -98,6 +103,9 @@ func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
 	}
 	if l := line(h, at, "l3.power"); strings.Contains(l, "plugin") || strings.Contains(l, "no fresh reading") {
 		t.Fatalf("its light's line once well: %q", l)
+	}
+	if l := line(h, at, "r2.temperature"); strings.Contains(l, "plugin") || strings.Contains(l, "no fresh reading") {
+		t.Fatalf("its thermometer's line once well: %q", l)
 	}
 	apply(Event{Kind: "plugin", ID: "tuya", Var: "module", Value: "stopped", Ref: "removed from her market"})
 	if l := line(h, at, "plugin_tuya.module"); !strings.Contains(l, "stopped") {

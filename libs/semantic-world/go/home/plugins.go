@@ -23,7 +23,8 @@ import (
 // REF is the words that said so (the plugin's own: what failed, and what fixes it), kept as given and said in its
 // line. A plugin's state does not forget back to well: a lapsed sign-in stays lapsed until a word says otherwise.
 //
-// Its devices: the map names each device's provider (an entry's source, else the map's own provider). While a
+// Its devices: the map names each device's provider (an entry's source, else the map's own provider), and each
+// room's thermometer's (its reading's: the room's temperature and humidity, keyed "room.variable"). While a
 // provider is down (its module not running, or its link not well) its devices are feed-down, as all of them were
 // when Home Assistant was the one feed: no fresh reading can come, their beliefs relax, and their lines say whose
 // they are and why. Another provider's devices are untouched.
@@ -103,11 +104,17 @@ func (h *Home) Plugin(name, variable, value, ref string, now float64) error {
 	}
 	w.SetCat(id, variable, sw.Belief{value: 1}, sw.Source{Kind: "plugin", Who: who, Ref: ref}, now)
 	if was && !h.pluginUp(name) { // its devices can be read no more: what they hold is no fresh reading
-		for dev, p := range h.prov {
+		for key, p := range h.prov {
 			if p != name {
 				continue
 			}
-			for _, v := range w.Entries[dev].Vars {
+			if id, n, one := strings.Cut(key, "."); one { // a room's reading: that variable
+				if v := w.Var(id, n); v != nil && v.Src.Kind == "sensor" {
+					v.Unsure = true
+				}
+				continue
+			}
+			for _, v := range w.Entries[key].Vars {
 				if v.Src.Kind == "sensor" {
 					v.Unsure = true
 				}
@@ -176,8 +183,8 @@ func (h *Home) pluginPhrase(e *sw.Entry, name string, v *sw.Var) (sw.Phrase, boo
 	return sw.Phrase{Subject: subject, Words: words}, true
 }
 
-// deviceWhose: a device's subject, with its provider named while that provider is down ("study light, whose
-// plugin tuya is not signed in"). Holds the lock.
+// deviceWhose: a device's (or a room reading's, "r1.temperature") subject, with its provider named while that
+// provider is down ("study light (its plugin tuya: not signed in…)"). Holds the lock.
 func (h *Home) deviceWhose(id, subject string) string {
 	p := h.prov[id]
 	if p == "" || h.pluginUp(p) {
