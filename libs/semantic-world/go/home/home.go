@@ -26,17 +26,23 @@ type Map struct {
 		Room   string   `json:"room"`
 		Words  []string `json:"words"`
 		Entity *string  `json:"entity"`
+		Source string   `json:"source"` // the plugin it comes through ("": the map's own, Provider)
 	} `json:"lights"`
 	Units map[string]struct {
 		Room   string   `json:"room"`
 		Words  []string `json:"words"`
 		Prefix string   `json:"prefix"`
+		Source string   `json:"source"`
 	} `json:"units"`
 	TVs map[string]struct {
 		Room   string   `json:"room"`
 		Words  []string `json:"words"`
 		Entity *string  `json:"entity"`
+		Source string   `json:"source"`
 	} `json:"tvs"`
+	// Provider: the plugin the map itself comes through (its first provider's discovery), the provider of every
+	// entry that names no source of its own ("": none known, as before plugins: its devices follow the home's feed)
+	Provider     string                     `json:"provider"`
 	Radar        map[string]json.RawMessage `json:"radar"`        // room → binary_sensor | null
 	Thermometers map[string]json.RawMessage `json:"thermometers"` // room → {temperature, humidity} | null
 	Sun          string                     `json:"sun"`
@@ -125,8 +131,9 @@ type Home struct {
 	out      map[string]*[2]float64 // unit → the last outside reading not yet folded in, and when
 	runFrom  map[string]float64     // unit → since when it is surely running
 	feedUp   bool
-	live     float64 // when live time began (Live: after her log's replay; 0: not yet): the mood since then is new
-	lastAt   float64 // the latest event applied (Apply): live time begins after it
+	prov     map[string]string // device → the plugin it comes through (from the map: plugins.go)
+	live     float64           // when live time began (Live: after her log's replay; 0: not yet): the mood since then is new
+	lastAt   float64           // the latest event applied (Apply): live time begins after it
 	last     float64
 	started  bool
 	therm    map[string][2]string // room → temperature, humidity entities
@@ -149,7 +156,7 @@ var Settable = map[string]bool{"home.mode": true, "home.mood": true}
 func New(m *Map, p Params) *Home {
 	h := &Home{M: m, W: sw.New(), P: p, by: map[string][]func(*HAState, float64){},
 		pend: map[string]*pending{}, sent: map[string]sentCmd{}, fans: map[string][2]string{}, radar: map[string]*radar{},
-		out: map[string]*[2]float64{}, runFrom: map[string]float64{}, therm: map[string][2]string{}}
+		out: map[string]*[2]float64{}, runFrom: map[string]float64{}, therm: map[string][2]string{}, prov: map[string]string{}}
 	h.B = sw.NewBoard(h.W)
 	w := h.W
 	w.Add(&sw.Entry{ID: "home", Kind: sw.KPlace, Name: "the home"})
@@ -194,15 +201,18 @@ func New(m *Map, p Params) *Home {
 	for _, l := range keys(m.Lights) {
 		d := m.Lights[l]
 		h.device(l, m.Rooms[d.Room].Name+" light", d.Room, d.Entity, "light")
+		h.prov[l] = m.providerOf(d.Source)
 	}
 	for _, t := range keys(m.TVs) {
 		d := m.TVs[t]
 		h.device(t, "the TV", d.Room, d.Entity, "tv")
+		h.prov[t] = m.providerOf(d.Source)
 	}
 	for _, u := range keys(m.Units) {
 		d := m.Units[u]
 		w.Add(&sw.Entry{ID: u, Kind: sw.KDevice, Name: m.Rooms[d.Room].Name + " ventilation", In: d.Room,
 			Attrs: map[string]string{"prefix": d.Prefix, "class": "unit"}})
+		h.prov[u] = m.providerOf(d.Source)
 		w.Declare(u, "power", sw.VCat, onoff, nil)
 		w.Declare(u, "preset", sw.VCat, []string{"normal", "night", "boost"}, nil)
 		w.Declare(u, "heater", sw.VCat, onoff, nil)
@@ -477,7 +487,7 @@ func (h *Home) tick(dt, now float64) {
 			if v == nil {
 				continue
 			}
-			if v.Unsure || !h.feedUp {
+			if v.Unsure || !h.up(id) {
 				w.Relax(id, n, dt, h.P.Half)
 			}
 		}
@@ -716,6 +726,7 @@ func (h *Home) ports() {
 		return v.G.PBelow(m.th("outside_cold_c", 8)), true
 	}})
 	h.selfPort()
+	h.pluginPort()
 	h.quietPort()
 	h.machinePort()
 	h.nearPort()
@@ -765,6 +776,8 @@ func (h *Home) phrase(e *sw.Entry, name string, v *sw.Var) (sw.Phrase, bool) {
 			return sw.Phrase{Subject: e.Name + " humidity", Unit: "%"}, true
 		}
 		return sw.Phrase{Subject: e.Name + " temperature", Unit: " °C", Digits: 1}, true
+	case e.Attrs["class"] == "plugin":
+		return h.pluginPhrase(e, name, v)
 	case e.Kind == sw.KDevice:
 		class := e.Attrs["class"]
 		if name == "reach" {
@@ -778,7 +791,7 @@ func (h *Home) phrase(e *sw.Entry, name string, v *sw.Var) (sw.Phrase, bool) {
 		}
 		switch name {
 		case "power":
-			return sw.Phrase{Subject: e.Name, Words: powerWords[class]}, true
+			return sw.Phrase{Subject: h.deviceWhose(e.ID, e.Name), Words: powerWords[class]}, true
 		case "preset":
 			if v.P("on") == 0 && h.W.Var(e.ID, "power").P("on") < 0.5 {
 				return sw.Phrase{}, false // a stopped unit's mode is not news
@@ -838,7 +851,7 @@ func (h *Home) State() State {
 	ok := func(id string) bool {
 		e := w.Entries[id]
 		r := w.Var(id, "reach")
-		return e.Attrs["absent"] == "" && r.Src.Kind != "prior" && sw.P(r.Odds) >= 0.5 && h.feedUp
+		return e.Attrs["absent"] == "" && r.Src.Kind != "prior" && sw.P(r.Odds) >= 0.5 && h.up(id)
 	}
 	for _, l := range keys(h.M.Lights) {
 		s.Lights[l] = Light{Lit: w.Var(l, "power").P("on") > 0.5, OK: ok(l)}
