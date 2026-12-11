@@ -46,6 +46,20 @@ type Map struct {
 	Thresholds   map[string]json.RawMessage `json:"thresholds"`
 }
 
+// named: a device's name, "<its room's name> <kind>"; a device whose room has no slot here (a household with more
+// rooms than her rules' slots: HomeBench's bathroom, garage, balcony…) is named by its own first words, never
+// " light" (2026-12-12: twelve lights, six of them lines " light: off" her tasks could not name, and so did not
+// switch). Its room's name stays unknown to her rules: only the line is its own.
+func (m *Map) named(room, kind string, words []string) string {
+	if r, ok := m.Rooms[room]; ok && r.Name != "" {
+		return r.Name + " " + kind
+	}
+	if len(words) > 0 && strings.TrimSpace(words[0]) != "" {
+		return strings.TrimSpace(words[0])
+	}
+	return "a " + kind + " with no room"
+}
+
 // LoadMap reads home.map.json.
 func LoadMap(path string) (*Map, error) {
 	b, err := os.ReadFile(path)
@@ -201,7 +215,7 @@ func New(m *Map, p Params) *Home {
 	}
 	for _, l := range keys(m.Lights) {
 		d := m.Lights[l]
-		h.device(l, m.Rooms[d.Room].Name+" light", d.Room, d.Entity, "light")
+		h.device(l, m.named(d.Room, "light", d.Words), d.Room, d.Entity, "light")
 		h.prov[l] = d.Source
 	}
 	for _, t := range keys(m.TVs) {
@@ -211,7 +225,7 @@ func New(m *Map, p Params) *Home {
 	}
 	for _, u := range keys(m.Units) {
 		d := m.Units[u]
-		w.Add(&sw.Entry{ID: u, Kind: sw.KDevice, Name: m.Rooms[d.Room].Name + " ventilation", In: d.Room,
+		w.Add(&sw.Entry{ID: u, Kind: sw.KDevice, Name: m.named(d.Room, "ventilation", d.Words), In: d.Room,
 			Attrs: map[string]string{"prefix": d.Prefix, "class": "unit"}})
 		h.prov[u] = d.Source
 		w.Declare(u, "power", sw.VCat, onoff, nil)
