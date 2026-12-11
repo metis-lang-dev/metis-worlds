@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// pluginMap: the wired map, its own provider Home Assistant ("ha"), the lab light brought by Tuya.
+// pluginMap: the wired map, the lab light and thermometer brought by Tuya, the lab's ventilation by Prana.
 func pluginMap(t *testing.T, sources bool) *Home {
 	t.Helper()
 	b, err := os.ReadFile("../testdata/home.wired.map.json")
@@ -20,7 +20,7 @@ func pluginMap(t *testing.T, sources bool) *Home {
 		t.Fatal(err)
 	}
 	if sources {
-		m["provider"] = "ha"
+		m["units"].(map[string]any)["u2"].(map[string]any)["source"] = "prana"
 		m["lights"].(map[string]any)["l3"].(map[string]any)["source"] = "tuya"
 		m["thermometers"].(map[string]any)["r2"].(map[string]any)["source"] = "tuya" // the lab's thermometer too
 	}
@@ -38,7 +38,7 @@ func pluginMap(t *testing.T, sources bool) *Home {
 
 // A plugin's state is in her world (the user, 2026-12-11: "if Tuya is not logged in … the person, the director,
 // everybody knows the state of the plugin"): Tuya not signed in puts its own devices' feed down, says so in its line
-// and in theirs (its light's, its thermometer's), and is on the port plugin(P, K); Home Assistant's devices are untouched; signed in again, its devices
+// and in theirs (its light's, its thermometer's), and is on the port plugin(P, K); Prana's unit is untouched; signed in again, its devices
 // answer. A stopped module says so, and its link is not said beside it. CONTROLS: a world with no plugin event has no
 // plugin entry, and the providers named in the map change no hash.
 func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
@@ -90,7 +90,16 @@ func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
 		t.Fatalf("its thermometer's line: %q", l)
 	}
 	if l := line(h, at, "u2.power"); strings.Contains(l, "plugin") {
-		t.Fatalf("Home Assistant's unit is told of Tuya: %q", l)
+		t.Fatalf("Prana's unit is told of Tuya: %q", l)
+	}
+	if p, words, down := h.Unwell("l3"); !down || p != "tuya" || words != "lab light, its plugin tuya: not signed in: it needs a sign-in (its token was refused; sign in again on Settings, Tuya)" {
+		t.Fatalf("Unwell(l3): %q %q %v", p, words, down)
+	}
+	if _, _, down := h.Unwell("u2"); down {
+		t.Fatal("CONTROL: Unwell(u2), Prana's unit")
+	}
+	if h.B.Weight("reachable")([]string{"l3"}, nil) != 0 || h.B.Weight("reachable")([]string{"u2"}, nil) == 0 {
+		t.Fatal("the reachable port disagrees with State's ok")
 	}
 	w := h.B.Weight("plugin")
 	if w([]string{"tuya", "unsigned"}, nil) != 1 || w([]string{"tuya", "unreachable"}, nil) != 0 {
@@ -100,6 +109,9 @@ func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
 	read()
 	if s := h.State(); !s.Lights["l3"].OK {
 		t.Fatalf("signed in again: lab light %+v", s.Lights["l3"])
+	}
+	if _, _, down := h.Unwell("l3"); down || h.B.Weight("reachable")([]string{"l3"}, nil) == 0 {
+		t.Fatal("signed in again: still unwell, or not reachable")
 	}
 	if l := line(h, at, "l3.power"); strings.Contains(l, "plugin") || strings.Contains(l, "no fresh reading") {
 		t.Fatalf("its light's line once well: %q", l)

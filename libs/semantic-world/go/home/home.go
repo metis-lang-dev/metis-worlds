@@ -26,7 +26,7 @@ type Map struct {
 		Room   string   `json:"room"`
 		Words  []string `json:"words"`
 		Entity *string  `json:"entity"`
-		Source string   `json:"source"` // the plugin it comes through ("": the map's own, Provider)
+		Source string   `json:"source"` // the plugin it comes through ("": nobody's: no plugin state touches it)
 	} `json:"lights"`
 	Units map[string]struct {
 		Room   string   `json:"room"`
@@ -40,9 +40,6 @@ type Map struct {
 		Entity *string  `json:"entity"`
 		Source string   `json:"source"`
 	} `json:"tvs"`
-	// Provider: the plugin the map itself comes through (its first provider's discovery), the provider of every
-	// entry that names no source of its own ("": none known, as before plugins: its devices follow the home's feed)
-	Provider     string                     `json:"provider"`
 	Radar        map[string]json.RawMessage `json:"radar"`        // room → binary_sensor | null
 	Thermometers map[string]json.RawMessage `json:"thermometers"` // room → {temperature, humidity} | null
 	Sun          string                     `json:"sun"`
@@ -191,9 +188,9 @@ func New(m *Map, p Params) *Home {
 		var t struct{ Temperature, Humidity, Source string }
 		if json.Unmarshal(m.Thermometers[r], &t) == nil && t.Temperature != "" {
 			h.therm[r] = [2]string{t.Temperature, t.Humidity}
-			h.prov[r+".temperature"] = m.providerOf(t.Source) // a room's reading: its thermometer's provider
+			h.prov[r+".temperature"] = t.Source // a room's reading: its thermometer's provider
 			if t.Humidity != "" {
-				h.prov[r+".humidity"] = m.providerOf(t.Source)
+				h.prov[r+".humidity"] = t.Source
 			}
 			room := r
 			h.on(t.Temperature, func(st *HAState, now float64) { h.gauss(room, "temperature", st, p.TempR, now) })
@@ -205,18 +202,18 @@ func New(m *Map, p Params) *Home {
 	for _, l := range keys(m.Lights) {
 		d := m.Lights[l]
 		h.device(l, m.Rooms[d.Room].Name+" light", d.Room, d.Entity, "light")
-		h.prov[l] = m.providerOf(d.Source)
+		h.prov[l] = d.Source
 	}
 	for _, t := range keys(m.TVs) {
 		d := m.TVs[t]
 		h.device(t, "the TV", d.Room, d.Entity, "tv")
-		h.prov[t] = m.providerOf(d.Source)
+		h.prov[t] = d.Source
 	}
 	for _, u := range keys(m.Units) {
 		d := m.Units[u]
 		w.Add(&sw.Entry{ID: u, Kind: sw.KDevice, Name: m.Rooms[d.Room].Name + " ventilation", In: d.Room,
 			Attrs: map[string]string{"prefix": d.Prefix, "class": "unit"}})
-		h.prov[u] = m.providerOf(d.Source)
+		h.prov[u] = d.Source
 		w.Declare(u, "power", sw.VCat, onoff, nil)
 		w.Declare(u, "preset", sw.VCat, []string{"normal", "night", "boost"}, nil)
 		w.Declare(u, "heater", sw.VCat, onoff, nil)
@@ -638,6 +635,9 @@ func (h *Home) ports() {
 		}})
 	}
 	h.B.Offer(&sw.Port{Name: "reachable", Keys: one(devs), Src: srcOf("reach"), P: func(a []string) (float64, bool) {
+		if !h.pluginUp(h.prov[a[0]]) { // its plugin down: it cannot be reached, as State's ok says (plugin-health)
+			return 0, true
+		}
 		v := w.Var(a[0], "reach")
 		return sw.P(v.Odds), v.Src.Kind != "prior"
 	}})

@@ -23,8 +23,8 @@ import (
 // REF is the words that said so (the plugin's own: what failed, and what fixes it), kept as given and said in its
 // line. A plugin's state does not forget back to well: a lapsed sign-in stays lapsed until a word says otherwise.
 //
-// Its devices: the map names each device's provider (an entry's source, else the map's own provider), and each
-// room's thermometer's (its reading's: the room's temperature and humidity, keyed "room.variable"). While a
+// Its devices: the map names each device's provider (an entry's source; an entry with none is nobody's, never a
+// first provider's: the user, 2026-12-11, no double layering), and each room's thermometer's (its reading's: the room's temperature and humidity, keyed "room.variable"). While a
 // provider is down (its module not running, or its link not well) its devices are feed-down, as all of them were
 // when Home Assistant was the one feed: no fresh reading can come, their beliefs relax, and their lines say whose
 // they are and why. Another provider's devices are untouched.
@@ -145,14 +145,6 @@ func (h *Home) pluginUp(name string) bool {
 // up: device id's feed is up (the home's feed and its provider's). Holds the lock.
 func (h *Home) up(id string) bool { return h.feedUp && h.pluginUp(h.prov[id]) }
 
-// providerOf: the provider a map entry names (its source, else the map's own).
-func (m *Map) providerOf(source string) string {
-	if source != "" {
-		return source
-	}
-	return m.Provider
-}
-
 // pluginPhrase: a plugin's line ("the tuya plugin's service: not signed in: it needs a sign-in (its words)"). The
 // link is not said while the module does not run: the module's line says it.
 func (h *Home) pluginPhrase(e *sw.Entry, name string, v *sw.Var) (sw.Phrase, bool) {
@@ -199,6 +191,36 @@ func (h *Home) deviceWhose(id, subject string) string {
 		}
 	}
 	return subject
+}
+
+// Unwell: device (or room reading) id's provider, when it is down, and the words of why: its state and the plugin's
+// own words, with what fixes it ("tuya: not signed in: it needs a sign-in (its token was refused; sign in again
+// on her Settings, Tuya)"). Her rules refuse a deed on such a device (it is not ok: light_missing, unit_missing);
+// the host adds these words to the refusal by the device's key, never rebuilding them.
+func (h *Home) Unwell(id string) (name, words string, down bool) {
+	h.W.Lock()
+	defer h.W.Unlock()
+	p := h.prov[id]
+	if p == "" || h.pluginUp(p) {
+		return "", "", false
+	}
+	e := h.W.Entries[PluginPrefix+p]
+	for _, n := range []string{"module", "link"} {
+		if v := e.Vars[n]; v != nil && v.Src.Kind != "prior" {
+			if top, _ := v.Top(); pluginDown[n][top] {
+				words = "its plugin " + p + ": " + pluginWords[n][top]
+				if v.Src.Ref != "" {
+					words += " (" + v.Src.Ref + ")"
+				}
+				name = p
+				if d := h.W.Entries[id]; d != nil {
+					words = d.Name + ", " + words
+				}
+				return name, words, true
+			}
+		}
+	}
+	return "", "", false
 }
 
 // pluginPort: plugin(P, K), plugin P's probability of K (a state that puts its devices down).
