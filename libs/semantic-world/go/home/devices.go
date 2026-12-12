@@ -40,6 +40,9 @@ func (h *Home) Link(person, key, of, ref string, now float64) error {
 	h.W.Lock()
 	defer h.W.Unlock()
 	id := DevicePrefix + key
+	if e := h.W.Entries[id]; e != nil && e.Attrs["uid"] != "" {
+		return fmt.Errorf("home: link: %s is a device of the home, not one a person carries", id)
+	}
 	if of == "" {
 		delete(h.W.Entries, id) // forgotten, with what it saw
 		return nil

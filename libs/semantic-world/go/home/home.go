@@ -150,6 +150,12 @@ type Home struct {
 	therm    map[string][2]string // room → temperature, humidity entities
 	due      []sw.Sched           // the schedule's firings since the last settle event's Out
 	changed  []sw.Changed         // the watches' firings since the last settle event's Out
+
+	wire     *wiring  // the discovered home's handles and entities (found.go): derived, rebuilt when it changes
+	focus    *Subject // the subject (subject.go): nil none
+	frame    *Framed  // … resolved, as of frameGen
+	frameGen uint64
+	gen      uint64 // counts what may change a subject's devices
 }
 
 var onoff = []string{"on", "off"}
@@ -409,6 +415,8 @@ func (h *Home) Ingest(st HAState, now float64) {
 	for _, f := range h.by[st.EntityID] {
 		f(&st, now)
 	}
+	h.foundIngest(&st, now)
+	h.gen++
 	h.readAt = 0
 }
 
@@ -440,8 +448,16 @@ func (h *Home) command(id, name, value string, seq int64, now float64) error {
 	if v == nil || v.Kind != sw.VCat {
 		return fmt.Errorf("home: no device variable %s", sw.Key(id, name))
 	}
-	bel := sw.Likelihood(v.Values, value, 0.9)
-	h.W.SetCat(id, name, bel, sw.Source{Kind: "command", Who: "metis-home"}, now)
+	if open(v) { // a level, a number: what it was set to, until it is read
+		value = norm(value)
+		h.setOpen(id, name, value, sw.Source{Kind: "command", Who: "metis-home"}, now)
+	} else {
+		if !in(v.Values, value) {
+			return fmt.Errorf("home: %s has no value %q", sw.Key(id, name), value)
+		}
+		h.W.SetCat(id, name, sw.Likelihood(v.Values, value, 0.9), sw.Source{Kind: "command", Who: "metis-home"}, now)
+	}
+	h.gen++
 	k := sw.Key(id, name)
 	if old := h.pend[k]; old != nil {
 		h.end(k, old.value, Replaced, now)
@@ -467,7 +483,9 @@ func (h *Home) Settle(now float64) {
 	h.W.Now = now
 	if dt > 0 {
 		h.tick(dt, now)
+		h.foundTick(dt, now)
 	}
+	h.gen++
 	h.due = append(h.due, h.W.Sched.Settle(now)...)                      // the settle event hands them out (Out.Due)
 	h.changed = append(h.changed, h.W.Watches.Settle(h.W.VarOf, now)...) // … and these (Out.Changed)
 	h.B.Settle()
@@ -748,6 +766,7 @@ func (h *Home) ports() {
 	h.quietPort()
 	h.machinePort()
 	h.nearPort()
+	h.framePorts()
 	h.B.Offer(&sw.Port{Name: "day", Keys: func() [][]string { return [][]string{{}} }, Src: func([]string) sw.Source {
 		return w.Var("home", "sun").Src
 	}, P: func([]string) (float64, bool) {
@@ -779,6 +798,8 @@ func (h *Home) phrase(e *sw.Entry, name string, v *sw.Var) (sw.Phrase, bool) {
 	switch {
 	case e.ID == Self:
 		return h.selfPhrase(e, name)
+	case e.Attrs["uid"] != "" && e.Kind != sw.KPlace:
+		return h.foundPhrase(e, name)
 	case e.ID == "home" && name == "sun":
 		return sw.Phrase{Subject: "the sun", Words: map[string]string{"up": "up (day)", "down": "down (night)"}}, true
 	case e.Kind == sw.KPlace && name == "presence":
@@ -856,6 +877,7 @@ type State struct {
 	Presence map[string]string // "" unsensed | occupied | empty
 	Climate  map[string]*Climate
 	SunUp    bool
+	Found    map[string]Thing // the discovered devices and settings, by handle (found.go); their rooms are in Presence
 }
 
 // State is the world's likeliest reading in HomeState's terms. A device is ok when it is in Home
@@ -906,5 +928,6 @@ func (h *Home) State() State {
 		}
 	}
 	s.SunUp = w.Var("home", "sun").P("down") < 0.5
+	h.foundInto(&s)
 	return s
 }

@@ -78,6 +78,11 @@ func (h *Home) Snapshot() ([]byte, error) {
 			return nil, err
 		}
 	}
+	if h.focus != nil { // likewise a further value, only when there is a subject
+		if err := e.Encode(*h.focus); err != nil {
+			return nil, err
+		}
+	}
 	return b.Bytes(), nil
 }
 
@@ -99,6 +104,10 @@ func (h *Home) Restore(b []byte) error {
 				return fmt.Errorf("the snapshot has a number for %s, and no command that waits", k)
 			}
 		}
+	}
+	var focus *Subject
+	if f := (Subject{}); dec.Decode(&f) == nil {
+		focus = &f
 	}
 	// gob drops empty maps: a writer must find them made
 	for _, e := range s.Entries {
@@ -160,6 +169,9 @@ func (h *Home) Restore(b []byte) error {
 	h.B.SetSnap(s.Board)
 	oldP, oldR, oldO, oldRF, oldF := h.pend, h.radar, h.out, h.runFrom, h.fans
 	oldFU, oldL, oldSt := h.feedUp, h.last, h.started
+	oldFocus := h.focus
+	h.focus, h.wire, h.frame = focus, nil, nil
+	h.gen++
 	h.pend, h.radar, h.out = map[string]*pending{}, map[string]*radar{}, map[string]*[2]float64{}
 	for k, p := range s.Pend {
 		h.pend[k] = &pending{p.Value, p.Deadline, p.Held}
@@ -185,6 +197,7 @@ func (h *Home) Restore(b []byte) error {
 		h.B.SetSnap(oldB)
 		h.pend, h.radar, h.out, h.runFrom, h.fans = oldP, oldR, oldO, oldRF, oldF
 		h.feedUp, h.last, h.started = oldFU, oldL, oldSt
+		h.focus, h.wire, h.frame = oldFocus, nil, nil
 		return fmt.Errorf("the restored world's hash is %s, the snapshot's %s", got, s.Hash)
 	}
 	h.sent, h.receipts = sent, nil

@@ -353,3 +353,76 @@ again.
 
 Her own state needs no signal of its own: a failed call is a `strain` event, the strain is a variable of the
 world, and a watch on it is "when her voice goes offline" (`home/watch_test.go`).
+
+## 11. The discovered home and the subject (`home/found.go`, `home/naming.go`, `home/subject.go`)
+
+**Why.** Her rules are compiled once, for every home: no machine she runs on has a compiler, and a home is known
+only when it is discovered. So her rules can name no device, no room and no floor, and a pool of slots (`l1`..`l16`)
+bound at discovery is not a home either: it cannot hold a larger home, and every rule over it is ground once per
+slot. The home is the world's instead, and the rules see it one subject at a time, in closed words. (The whole
+argument, the rules and the closed loop: nina-narratives `methodology/HOME-MODEL.md`.)
+
+**The home as it is found** (`discovered`). A provider (a plugin: Home Assistant's, Tuya's, the ventilation's)
+tells the home it found, each time it looked: its floors, its rooms (each with its presence sensor, if it has one),
+its devices and their settings. A device comes with what it is (`kind`: Home Assistant's entity domain, refined by
+its device class), what it can do (`can`: power, level, mode, motion, halt, playback), how its provider's state is
+read (`read`: per variable, state → value), its levels with their own bounds and its modes with their own options.
+The world keeps each as an entry and declares the variables of what it can do: `reach`; `power` on | off; `motion`
+open | shut; `playback` playing | paused | idle; each level and each mode by its provider's own name; a setting's
+`value`. A level holds the value last read or commanded (an open categorical: no fixed domain). Nothing is
+numbered and nothing is dropped for want of a slot.
+
+**Identity and handle.** A thing's identity is its provider's (source, uid). Its handle is derived from where it is
+and what it is called (`naming.go`: `upper_bedroom_lamp`; the floor only in a home of more than one), unique across
+every provider, a clash a finding (`_2`). A discovery is reconciled against what the same source said before: a new
+uid is a new entry; a known one keeps its entry, and so its beliefs, its pending commands and its watches, whatever
+was renamed or moved, and takes its new handle; a uid no longer listed is gone. `Out.Found` says the names now and
+what was added, removed and renamed.
+
+**The subject** (`focus`). Whoever brings a matter to the rules says what it is about: a selection in Home
+Assistant's target shape (one device or setting, a room, a floor, the home; narrowed to a kind; with exceptions),
+named by handle or by the words a thing is called by, and, for an act that sets something, what and to which value.
+One subject at a time: it is the home's attention.
+
+**The frame.** What the world believes about the subject, as ordinary belief ports whose keys are closed vocabulary
+only (`Kinds`, `Acts`, `Scopes`, the packages' `marks`):
+
+| port | keys | reads |
+|---|---|---|
+| `subject_scope` | scope (one of) | what the subject is: none (not in this home), device, setting, room, floor, home |
+| `subject_size` | | its devices: 0 none, 0.5 one, 1 many |
+| `subject_holds` | kind | its devices of the kind, likewise |
+| `subject_can` | act | the share of its devices that can take the act |
+| `subject_so` | act | of those, the share already as the act leaves them |
+| `subject_reach` | act | of those, the share that answer |
+| `subject_fits` | act | of those, the share the subject's value fits (their own bounds, their own options) |
+| `subject_is` | state, kind | of its devices of the kind, the share that are on, open, playing, paused |
+| `subject_presence` | | someone is where the subject is |
+| `subject_marked` | mark | the share of its devices the member marked so |
+
+A package quantises them with its own levels (`at: [0.01, 0.99], names: [none, some, all]`) and reads them as any
+level: `$can(all, turn_on)`. The ports have their keys once a home is discovered, so a world with none hashes as it
+did; they know them while there is a subject. `focus` returns the member's level lines at once; a `settle` keeps
+them current.
+
+**The deed** (`act`). What a rule decided is carried out by the world on the subject: of its devices (narrowed to a
+kind, or to those the member marked), those that can take the act, that answer, that the value fits and that are
+not so already get an order (`Out.Orders`: the entity, its provider, the act, what and the value) and their
+prediction, read back after the grace like any command; the others are left, each with why (`Out.Left`: cannot,
+unreachable, unfit, already). The host hands each order to its provider and says what was left.
+
+**The mark.** What a package remembers about a thing ("I turned this one off") cannot be an atom of its rules,
+which name no thing: it is a fact of the thing, kept in the world as the member's conclusion (`<mark>@<entry>`). A
+deed marks what it gave an order, takes a mark off what is now as it leaves it, and can be narrowed to the marked.
+The marks a package uses are its manifest's (`marks:`), the keys of `subject_marked`.
+
+**Occurrences.** The world sees some things happen by itself and says so with their subject (`Out.Occurred`, at a
+settle): a room with a presence sensor left `vacated`, or `entered` (the world's own watches on its presence). The
+host brings each to the rules as it brings a person's words: focus on its subject, then the arrival.
+
+**What it is part of:** the fold (three events), the hash (the entries; the subject only while there is one) and
+the snapshot (the subject a further value). The derived wiring (handle → entry, entity → entry) is rebuilt from the
+entries. `home/found_test.go` holds a day of a discovered home replayed and restored at every cut.
+
+**Not yet:** a discovered room's temperature and humidity (they come by the map still); occurrences other than a
+room's presence; more than one subject at a time.

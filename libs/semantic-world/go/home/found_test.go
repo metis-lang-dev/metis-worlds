@@ -1,0 +1,436 @@
+package home
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	sw "github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
+)
+
+func fp(x float64) *float64 { return &x }
+
+// house: a home of two floors as a provider finds it.
+func house() Discovered {
+	onoff := map[string]map[string]string{"power": {"off": "off", "*": "on"}}
+	return Discovered{Source: "ha",
+		Floors: []DFloor{{UID: "f0", Name: "Ground"}, {UID: "f1", Name: "Upper", Words: []string{"upstairs"}}},
+		Rooms: []DRoom{
+			{UID: "a1", Name: "Kitchen", Floor: "f0", Presence: "binary_sensor.kitchen_presence"},
+			{UID: "a2", Name: "Living room", Floor: "f0", Presence: "binary_sensor.living_presence"},
+			{UID: "a3", Name: "Bedroom", Floor: "f1"},
+		},
+		Devices: []DDevice{
+			{UID: "d1", Name: "Kitchen ceiling light", Room: "a1", Kind: "light", Entity: "light.kitchen_ceiling", Can: []string{"power", "level"},
+				Read: onoff, Levels: map[string]Bounds{"brightness": {Min: fp(0), Max: fp(100), From: "brightness_pct"}}},
+			{UID: "d2", Name: "Counter lamp", Room: "a1", Kind: "light", Entity: "light.counter", Can: []string{"power"}, Read: onoff},
+			{UID: "d3", Name: "Kitchen", Room: "a1", Kind: "switch", Entity: "switch.kitchen", Can: []string{"power"}, Read: onoff},
+			{UID: "d4", Name: "Living room light", Room: "a2", Kind: "light", Entity: "light.living", Can: []string{"power"}, Read: onoff},
+			{UID: "d5", Name: "Blind", Room: "a2", Kind: "shade", Entity: "cover.living_blind", Can: []string{"motion", "halt", "level"},
+				Read:   map[string]map[string]string{"motion": {"open": "open", "opening": "open", "closed": "shut", "closing": "shut"}},
+				Levels: map[string]Bounds{"position": {Min: fp(0), Max: fp(100), From: "current_position"}}},
+			{UID: "d6", Name: "Speaker", Room: "a2", Kind: "player", Entity: "media_player.living", Can: []string{"power", "playback", "halt"},
+				Read: map[string]map[string]string{"power": {"off": "off", "standby": "off", "*": "on"},
+					"playback": {"playing": "playing", "paused": "paused", "*": "idle"}}},
+			{UID: "d7", Name: "Thermostat", Room: "a3", Kind: "climate", Entity: "climate.bedroom", Can: []string{"power", "level", "mode"},
+				Read:   map[string]map[string]string{"power": {"off": "off", "*": "on"}},
+				Levels: map[string]Bounds{"temperature": {Min: fp(7), Max: fp(30), From: "temperature"}},
+				Modes:  map[string]Options{"hvac_mode": {Options: []string{"off", "heat", "auto"}}, "colour": {From: "rgb"}},
+				Settings: []DSetting{{UID: "s1", Name: "Thermostat Eco offset", Entity: "number.bedroom_eco", Min: fp(0), Max: fp(5)},
+					{UID: "s2", Name: "Display", Entity: "select.bedroom_display", Options: []string{"dim", "bright"}}}},
+			{UID: "d8", Name: "Lamp", Room: "a3", Kind: "light", Entity: "light.bedroom_lamp", Can: []string{"power"}, Read: onoff},
+			{UID: "d9", Name: "Doorbell chime", Kind: "switch", Entity: "switch.chime", Can: []string{"power"}, Read: onoff},
+		}}
+}
+
+// frame is a package's manifest over the frame's ports.
+func frame() *sw.Manifest {
+	q := func(port string) sw.LevelSpec {
+		return sw.LevelSpec{From: map[string]string{"belief": port}, At: []float64{0.01, 0.99}, Names: []string{"none", "some", "all"}}
+	}
+	n := func(port string) sw.LevelSpec {
+		return sw.LevelSpec{From: map[string]string{"belief": port}, At: []float64{0.25, 0.75}, Names: []string{"none", "one", "many"}}
+	}
+	return &sw.Manifest{Name: "home", Marks: []string{"auto_off"}, Levels: map[string]sw.LevelSpec{
+		"scope": {From: map[string]string{"belief": "subject_scope"}, At: []float64{0.5}, Names: []string{"no", "yes"}},
+		"size":  n("subject_size"), "holds": n("subject_holds"), "can": q("subject_can"), "so": q("subject_so"),
+		"reach": q("subject_reach"), "fits": q("subject_fits"), "is": q("subject_is"), "marked": q("subject_marked"),
+		"presence": {From: map[string]string{"belief": "subject_presence"}, At: []float64{0.3, 0.7}, Names: []string{"vacant", "unsure", "occupied"}},
+	}}
+}
+
+func found(t *testing.T) *Home {
+	t.Helper()
+	h := New(&Map{}, DefaultParams)
+	if err := h.B.Join(frame()); err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func apply(t *testing.T, h *Home, ev Event) Out {
+	t.Helper()
+	out, err := h.Apply(ev)
+	if err != nil {
+		t.Fatalf("%s: %v", ev.Kind, err)
+	}
+	return out
+}
+
+// atoms: the member's level atoms after its lines are applied to what it held.
+type marking map[string]bool
+
+func (m marking) take(lines []string) {
+	for _, l := range lines {
+		a := strings.TrimSuffix(l[1:], " 1")
+		if l[0] == '+' {
+			m[a] = true
+		} else {
+			delete(m, a)
+		}
+	}
+}
+
+func (m marking) has(t *testing.T, atoms ...string) {
+	t.Helper()
+	for _, a := range atoms {
+		if want := !strings.HasPrefix(a, "!"); m[strings.TrimPrefix(a, "!")] != want {
+			var all []string
+			for k := range m {
+				all = append(all, k)
+			}
+			t.Fatalf("%s: the member holds %v", a, all)
+		}
+	}
+}
+
+func handles(f *Found) []string {
+	var out []string
+	for _, n := range f.Names {
+		out = append(out, n.Handle)
+	}
+	return out
+}
+
+func TestAHomeIsNamedAsItIsFound(t *testing.T) {
+	h := found(t)
+	f := apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())}).Found
+	want := []string{"ground", "upper", "ground_kitchen", "ground_living_room", "upper_bedroom",
+		"ground_kitchen_ceiling_light", "ground_kitchen_counter_lamp", "ground_kitchen_switch", "ground_living_room_light",
+		"ground_living_room_blind", "ground_living_room_speaker", "upper_bedroom_thermostat", "upper_bedroom_lamp", "doorbell_chime",
+		"upper_bedroom_thermostat_eco_offset", "upper_bedroom_thermostat_display"}
+	if got := handles(f); !reflect.DeepEqual(got, want) {
+		t.Fatalf("%v", got)
+	}
+	if len(f.Findings) != 0 || len(f.Added) != len(want) {
+		t.Fatalf("%+v", f)
+	}
+	// the same home again changes nothing
+	hash := h.Hash()
+	f = apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())}).Found
+	if h.Hash() != hash || len(f.Added)+len(f.Removed)+len(f.Renamed) != 0 {
+		t.Fatalf("a home found again changed the world: %+v", f)
+	}
+}
+
+func ptr[T any](x T) *T { return &x }
+
+func TestARenamedDeviceKeepsWhatIsKnownOfIt(t *testing.T) {
+	h := found(t)
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.counter", "on"))})
+	d := house()
+	d.Devices[1].Name = "Worktop lamp"                  // renamed at its provider
+	d.Devices[3].Room = "a3"                            // the living room light moved upstairs
+	d.Devices = append(d.Devices[:7], d.Devices[8:]...) // the bedroom lamp is gone
+	d.Devices = append(d.Devices, DDevice{UID: "d10", Name: "Kitchen ceiling light", Room: "a1", Kind: "light", Entity: "light.second", Can: []string{"power"}})
+	f := apply(t, h, Event{At: 3, Kind: "discovered", Home: &d}).Found
+	if !reflect.DeepEqual(f.Renamed, [][2]string{{"ground_kitchen_counter_lamp", "ground_kitchen_worktop_lamp"}, {"ground_living_room_light", "upper_bedroom_living_room_light"}}) {
+		t.Fatalf("renamed %v", f.Renamed)
+	}
+	if !reflect.DeepEqual(f.Removed, []string{"upper_bedroom_lamp"}) || !reflect.DeepEqual(f.Added, []string{"ground_kitchen_ceiling_light_2"}) {
+		t.Fatalf("removed %v, added %v", f.Removed, f.Added)
+	}
+	if len(f.Findings) != 1 || !strings.Contains(f.Findings[0], "come to the same name") {
+		t.Fatalf("%v", f.Findings)
+	}
+	if got := h.State().Found["ground_kitchen_worktop_lamp"]; got.Vars["power"] != "on" || !got.OK || got.In != "ground_kitchen" {
+		t.Fatalf("the renamed lamp: %+v", got)
+	}
+	if _, still := h.State().Found["upper_bedroom_lamp"]; still {
+		t.Fatal("a device its provider no longer lists is still there")
+	}
+}
+
+func TestEveryKindIsReadByWhatItCanDo(t *testing.T) {
+	h := found(t)
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	for _, s := range []HAState{st("light.kitchen_ceiling", "on", "brightness_pct", 40.0), st("cover.living_blind", "closed", "current_position", 0.0),
+		st("media_player.living", "playing"), st("climate.bedroom", "heat", "temperature", 21.5, "rgb", []any{10.0, 20.0, 30.0}), st("number.bedroom_eco", "2.0"),
+		st("select.bedroom_display", "dim"), st("switch.chime", "unavailable")} {
+		apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(s)})
+	}
+	got := h.State().Found
+	for hd, want := range map[string]map[string]string{
+		"ground_kitchen_ceiling_light":        {"power": "on", "brightness": "40"},
+		"ground_living_room_blind":            {"motion": "shut", "position": "0"},
+		"ground_living_room_speaker":          {"power": "on", "playback": "playing"},
+		"upper_bedroom_thermostat":            {"power": "on", "temperature": "21.5", "hvac_mode": "heat", "colour": "[10,20,30]"},
+		"upper_bedroom_thermostat_eco_offset": {"value": "2"},
+		"upper_bedroom_thermostat_display":    {"value": "dim"},
+	} {
+		if !reflect.DeepEqual(got[hd].Vars, want) || !got[hd].OK {
+			t.Fatalf("%s: %+v", hd, got[hd])
+		}
+	}
+	if got["doorbell_chime"].OK || got["ground_kitchen_counter_lamp"].OK {
+		t.Fatal("an unavailable device, and one never read, answer")
+	}
+	if l := line(h, 3, "ground_kitchen_ceiling_light.brightness"); !strings.HasPrefix(l, "Kitchen ceiling light brightness: 40 (sure, sensor") {
+		t.Fatalf("%q", l)
+	}
+}
+
+// read: every device of the house answers, off (shut, idle).
+func read(t *testing.T, h *Home, at float64) {
+	t.Helper()
+	for e, s := range map[string]string{"light.kitchen_ceiling": "off", "light.counter": "off", "switch.kitchen": "off", "light.living": "off",
+		"cover.living_blind": "closed", "media_player.living": "idle", "climate.bedroom": "off", "light.bedroom_lamp": "off", "switch.chime": "off",
+		"number.bedroom_eco": "1", "select.bedroom_display": "dim"} {
+		apply(t, h, Event{At: at, Kind: "ha_state", HA: ptr(st(e, s))})
+	}
+}
+
+func TestTheFrameIsTheSubjectInClosedWords(t *testing.T) {
+	h := found(t)
+	m := marking{}
+	if out := apply(t, h, Event{At: 0, Kind: "settle"}); len(out.Lines["home"]) != 0 {
+		t.Fatalf("a world with no home has a frame: %v", out.Lines)
+	}
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	read(t, h, 2)
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.counter", "on"))})
+	m.take(apply(t, h, Event{At: 3, Kind: "settle"}).Lines["home"])
+	if len(m) != 0 {
+		t.Fatalf("with no subject the member holds %v", m)
+	}
+	// one device, by its handle
+	out := apply(t, h, Event{At: 4, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_kitchen_counter_lamp"}})
+	m.take(out.Lines["home"])
+	if out.Subject.Scope != "device" || !reflect.DeepEqual(out.Subject.Members, []string{"ground_kitchen_counter_lamp"}) {
+		t.Fatalf("%+v", out.Subject)
+	}
+	m.has(t, "scope(yes, device)", "scope(no, room)", "size(one)", "holds(one, light)", "holds(none, shade)", "can(all, turn_on)", "can(none, open)",
+		"so(all, turn_on)", "so(none, turn_off)", "reach(all, turn_off)", "is(all, on, light)", "is(none, on, switch)", "!presence(vacant)",
+		"marked(none, auto_off)", "!so(none, open)", "fits(all, turn_on)")
+	// by the words it is called by, and a room's only device of a kind by the room and the kind
+	for words, hd := range map[string]string{"Counter lamp": "ground_kitchen_counter_lamp", "kitchen switch": "ground_kitchen_switch",
+		"upstairs bedroom thermostat": "upper_bedroom_thermostat", "thermostat eco offset": "upper_bedroom_thermostat_eco_offset"} {
+		out := apply(t, h, Event{At: 4, Kind: "focus", Member: "home", Sel: &Selection{Device: words}})
+		m.take(out.Lines["home"])
+		if out.Subject.Name != hd {
+			t.Fatalf("%q is %+v", words, out.Subject)
+		}
+	}
+	// a name this home does not have: the subject is none, and holds nothing
+	m.take(apply(t, h, Event{At: 4, Kind: "focus", Member: "home", Sel: &Selection{Device: "garage door"}}).Lines["home"])
+	m.has(t, "scope(yes, none)", "size(none)", "can(none, turn_on)", "!so(none, turn_on)", "!reach(none, turn_on)")
+	// a room: by kind
+	m.take(apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Room: "kitchen"}}).Lines["home"])
+	m.has(t, "scope(yes, room)", "size(many)", "holds(many, light)", "holds(one, switch)", "is(some, on, light)", "is(none, on, switch)",
+		"can(all, turn_off)", "so(some, turn_off)", "can(none, play)")
+	// a floor, narrowed to a kind, with an exception
+	f := apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Floor: "ground", Kind: "light", Except: []string{"living room"}}})
+	m.take(f.Lines["home"])
+	if !reflect.DeepEqual(f.Subject.Members, []string{"ground_kitchen_ceiling_light", "ground_kitchen_counter_lamp"}) {
+		t.Fatalf("%+v", f.Subject)
+	}
+	// a value: whether it fits the device's own bounds
+	m.take(apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature", Value: "45"}).Lines["home"])
+	m.has(t, "can(all, set)", "fits(none, set)")
+	m.take(apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature", Value: "21"}).Lines["home"])
+	m.has(t, "fits(all, set)", "so(none, set)")
+	m.take(apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "tint", Value: "red"}).Lines["home"])
+	m.has(t, "can(none, set)")
+	// a mode with no options listed takes what its provider takes, and is compared as it is read
+	apply(t, h, Event{At: 6, Kind: "ha_state", HA: ptr(st("climate.bedroom", "off", "rgb", []any{1.0, 2.0, 3.0}))})
+	m.take(apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "colour", Value: "[1, 2, 3]"}).Lines["home"])
+	m.has(t, "can(all, set)", "fits(all, set)", "so(all, set)")
+	m.take(apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature"}).Lines["home"])
+	m.has(t, "can(all, set)", "fits(none, set)") // a set with no value
+	// no subject: every atom is taken back
+	m.take(apply(t, h, Event{At: 7, Kind: "focus", Member: "home"}).Lines["home"])
+	if len(m) != 0 {
+		t.Fatalf("with no subject the member holds %v", m)
+	}
+}
+
+// TestAHomeWithNothingInItStillAnswers: before anything is discovered a subject is none, and the frame says so.
+func TestAHomeWithNothingInItStillAnswers(t *testing.T) {
+	h := found(t)
+	m := marking{}
+	m.take(apply(t, h, Event{At: 1, Kind: "focus", Member: "home", Sel: &Selection{Device: "lamp"}}).Lines["home"])
+	m.has(t, "scope(yes, none)", "size(none)", "can(none, turn_on)")
+	m.take(apply(t, h, Event{At: 2, Kind: "focus", Member: "home"}).Lines["home"])
+	if len(m) != 0 {
+		t.Fatalf("with no subject the member holds %v", m)
+	}
+}
+
+func TestADeedIsCarriedOutOnTheSubject(t *testing.T) {
+	h := found(t)
+	h.Receipts = true
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	read(t, h, 2)
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.counter", "on"))})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.living", "unavailable"))})
+	apply(t, h, Event{At: 2, Kind: "settle"})
+	if _, err := h.Apply(Event{At: 3, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on"}}); err == nil {
+		t.Fatal("a deed with no subject")
+	}
+	apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Floor: "ground"}})
+	out := apply(t, h, Event{Seq: 7, At: 3, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on", Kind: "light"}, Rule: "sweep"})
+	if len(out.Orders) != 1 || out.Orders[0] != (Order{ID: "ground_kitchen_ceiling_light", Handle: "ground_kitchen_ceiling_light", Entity: "light.kitchen_ceiling", Source: "ha", Kind: "light", Act: "turn_on"}) {
+		t.Fatalf("%+v", out.Orders)
+	}
+	if !reflect.DeepEqual(out.Left, []Left{{"ground_kitchen_counter_lamp", "already"}, {"ground_living_room_light", "unreachable"}}) {
+		t.Fatalf("%+v", out.Left)
+	}
+	if got := line(h, 3, "ground_kitchen_ceiling_light.power"); !strings.Contains(got, "on (likely, commanded, not yet confirmed") {
+		t.Fatalf("%q", got)
+	}
+	// obeyed: a receipt; a level set and never read back: a surprise
+	out = apply(t, h, Event{At: 5, Kind: "ha_state", HA: &HAState{EntityID: "light.kitchen_ceiling", State: "on", Updated: 4}})
+	if len(out.Receipts) != 1 || out.Receipts[0].End != Confirmed || out.Receipts[0].Seq != 7 {
+		t.Fatalf("%+v", out.Receipts)
+	}
+	apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_living_room_blind"}, Var: "position", Value: "30"})
+	out = apply(t, h, Event{Seq: 8, At: 6, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
+	if len(out.Orders) != 1 || out.Orders[0].What != "position" || out.Orders[0].Value != "30" {
+		t.Fatalf("%+v", out.Orders)
+	}
+	if got := h.State().Found["ground_living_room_blind"].Vars["position"]; got != "30" {
+		t.Fatalf("the position is believed %q", got)
+	}
+	out = apply(t, h, Event{At: 6 + DefaultParams.Grace + 1, Kind: "settle"})
+	if len(out.Surprises) != 1 || !strings.Contains(out.Surprises[0].Why, "commanded 30, no reading") || len(out.Receipts) != 1 || out.Receipts[0].End != Expired {
+		t.Fatalf("%+v %+v", out.Surprises, out.Receipts)
+	}
+	// what cannot take the act, and a value that does not fit, are left
+	apply(t, h, Event{At: 30, Kind: "focus", Member: "home", Sel: &Selection{Room: "ground_living_room"}, Var: "position", Value: "130"})
+	out = apply(t, h, Event{At: 30, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
+	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{"ground_living_room_light", "cannot"}, {"ground_living_room_blind", "unfit"}, {"ground_living_room_speaker", "cannot"}}) {
+		t.Fatalf("%+v %+v", out.Orders, out.Left)
+	}
+}
+
+func TestAVacatedRoomOccursAndItsMarkIsKept(t *testing.T) {
+	h := found(t)
+	m := marking{}
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	read(t, h, 2)
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.kitchen_ceiling", "on"))})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "on"))})
+	if out := apply(t, h, Event{At: 3, Kind: "settle"}); len(out.Occurred) != 0 {
+		t.Fatalf("%+v", out.Occurred)
+	}
+	apply(t, h, Event{At: 10, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "off"))})
+	var occ []Occurrence
+	for at := 20.0; at < 10+2*DefaultParams.Vacate; at += 30 {
+		apply(t, h, Event{At: at, Kind: "ha_state", HA: ptr(st("light.kitchen_ceiling", "on"))}) // the light keeps answering
+		occ = append(occ, apply(t, h, Event{At: at, Kind: "settle"}).Occurred...)
+	}
+	if len(occ) != 1 || occ[0].What != "vacated" || occ[0].Subject.Room != "ground_kitchen" || occ[0].At < 10+DefaultParams.Vacate {
+		t.Fatalf("%+v", occ)
+	}
+	// the host brings the occurrence to the rules with its subject; the deed marks what it turned off
+	m.take(apply(t, h, Event{At: 2000, Kind: "focus", Member: "home", Sel: &occ[0].Subject}).Lines["home"])
+	m.has(t, "scope(yes, room)", "presence(vacant)", "is(some, on, light)", "marked(none, auto_off)")
+	out := apply(t, h, Event{At: 2000, Kind: "act", Member: "home", Do: &Deed{Act: "turn_off", Kind: "light", Mark: "auto_off"}, Rule: "vacant_off"})
+	if len(out.Orders) != 1 || out.Orders[0].Handle != "ground_kitchen_ceiling_light" {
+		t.Fatalf("%+v", out.Orders)
+	}
+	apply(t, h, Event{At: 2002, Kind: "ha_state", HA: ptr(st("light.kitchen_ceiling", "off"))})
+	// someone comes back: an occurrence; the frame says some are marked; the deed is narrowed to them
+	apply(t, h, Event{At: 2100, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "on"))})
+	settled := apply(t, h, Event{At: 2101, Kind: "settle"})
+	m.take(settled.Lines["home"]) // a settle brings the subject's frame up to date too
+	back := settled.Occurred
+	if len(back) != 1 || back[0].What != "entered" {
+		t.Fatalf("%+v", back)
+	}
+	m.take(apply(t, h, Event{At: 2101, Kind: "focus", Member: "home", Sel: &back[0].Subject}).Lines["home"])
+	m.has(t, "presence(occupied)", "marked(some, auto_off)", "is(none, on, light)")
+	out = apply(t, h, Event{At: 2101, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on", Only: "auto_off", Unmark: "auto_off"}, Rule: "welcome"})
+	if len(out.Orders) != 1 || out.Orders[0].Handle != "ground_kitchen_ceiling_light" {
+		t.Fatalf("%+v %+v", out.Orders, out.Left)
+	}
+	m.take(apply(t, h, Event{At: 2101, Kind: "focus", Member: "home", Sel: &back[0].Subject}).Lines["home"])
+	m.has(t, "marked(none, auto_off)")
+}
+
+// foundDay: a day of a discovered home, as events.
+func foundDay() []Event {
+	d2 := house()
+	d2.Devices[1].Name = "Worktop lamp"
+	d2.Devices = d2.Devices[:8]
+	evs := []Event{{At: 1, Kind: "discovered", Home: ptr(house())}}
+	for i, e := range []string{"light.kitchen_ceiling", "light.counter", "light.living", "cover.living_blind", "climate.bedroom", "number.bedroom_eco"} {
+		evs = append(evs, Event{At: 2, Kind: "ha_state", HA: ptr(st(e, []string{"on", "off", "on", "closed", "heat", "1"}[i]))})
+	}
+	evs = append(evs,
+		Event{At: 2, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "on"))},
+		Event{At: 3, Kind: "settle"},
+		Event{At: 4, Kind: "focus", Member: "home", Sel: &Selection{Room: "kitchen"}},
+		Event{Seq: 3, At: 4, Kind: "act", Member: "home", Do: &Deed{Act: "turn_off", Kind: "light", Mark: "auto_off"}, Rule: "r"},
+		Event{At: 5, Kind: "ha_state", HA: ptr(st("light.kitchen_ceiling", "off"))},
+		Event{At: 6, Kind: "settle"},
+		Event{At: 7, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature", Value: "20"},
+		Event{Seq: 4, At: 7, Kind: "act", Member: "home", Do: &Deed{Act: "set"}},
+		Event{At: 8, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "off"))},
+		Event{At: 30, Kind: "settle"},
+		Event{At: 31, Kind: "discovered", Home: &d2},
+		Event{At: 32, Kind: "focus", Member: "home", Sel: &Selection{Home: true, Kind: "light"}},
+		Event{At: 700, Kind: "settle"},
+		Event{At: 701, Kind: "focus", Member: "home"},
+		Event{At: 702, Kind: "settle"})
+	return evs
+}
+
+// TestAFoundHomeReplaysAndRestores: the same events give the same world, and a snapshot at any point continues it.
+func TestAFoundHomeReplaysAndRestores(t *testing.T) {
+	evs := foundDay()
+	var hashes []string
+	var outs []Out
+	h := found(t)
+	for _, ev := range evs {
+		outs = append(outs, apply(t, h, ev))
+		hashes = append(hashes, h.Hash())
+	}
+	if len(outs[len(evs)-3].Occurred) != 1 {
+		t.Fatalf("the day has no vacated kitchen: %+v", outs[len(evs)-3])
+	}
+	for cut := 0; cut <= len(evs); cut++ {
+		a := found(t)
+		for _, ev := range evs[:cut] {
+			apply(t, a, ev)
+		}
+		snap, err := a.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := found(t)
+		if err := r.Restore(snap); err != nil {
+			t.Fatalf("cut %d: %v", cut, err)
+		}
+		for i := cut; i < len(evs); i++ {
+			out := apply(t, r, evs[i])
+			if r.Hash() != hashes[i] {
+				t.Fatalf("cut %d: after event %d (%s) the restored world differs", cut, i, evs[i].Kind)
+			}
+			if !reflect.DeepEqual(out, outs[i]) {
+				t.Fatalf("cut %d: event %d's output differs:\n%+v\n%+v", cut, i, out, outs[i])
+			}
+		}
+	}
+}

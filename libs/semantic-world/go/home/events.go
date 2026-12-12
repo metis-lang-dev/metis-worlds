@@ -46,6 +46,10 @@ import (
 //	unschedule Member ID      Schedule.Cancel (the member's entry for its slot ID)
 //	watch      Watch          Watches.Set (a member's watch on one variable: a change, a threshold, an occurrence)
 //	unwatch    Member ID      Watches.Cancel (the member's watch for its slot ID)
+//	discovered Home           Discover (a provider's home as it found it: floors, rooms, devices, settings; found.go)
+//	focus      Member Sel Var Value   Focus (the member's subject, VAR what a set is of and VALUE to what; no Sel:
+//	                                  none), then the member's level lines (subject.go)
+//	act        Member Do Rule         Act (a deed on the member's subject: its orders and what it left come back)
 //
 // Reading the board changes it (Lines retracts the previous level atoms, Wake records what a
 // member has seen), so a beat's reads are part of applying the settle and come back in Out: a
@@ -76,6 +80,10 @@ type Event struct {
 	Sched *sw.Sched `json:"sched,omitempty"`
 	// the watches
 	Watch *sw.Watch `json:"watch,omitempty"`
+	// the discovered home, the subject and a deed on it
+	Home *Discovered `json:"home,omitempty"`
+	Sel  *Selection  `json:"sel,omitempty"`
+	Do   *Deed       `json:"do,omitempty"`
 }
 
 // Out is what applying an event produced: outputs, recomputed by a replay, never read back.
@@ -87,6 +95,11 @@ type Out struct {
 	Projected []sw.Line           // settle: the world's lines for the LLMs
 	Due       []sw.Sched          // settle: the schedule's entries that fell due, each to its owner once
 	Changed   []sw.Changed        // settle: the watches that fired, each to its owner once
+	Occurred  []Occurrence        // settle: what the world saw happen to a part of the discovered home
+	Found     *Found              // discovered: the home's names now, and what changed
+	Subject   *Framed             // focus: the subject as resolved
+	Orders    []Order             // act: what each device's provider is asked
+	Left      []Left              // act: the subject's devices the deed did not act on, and why
 }
 
 // Apply folds one event into the world.
@@ -265,6 +278,39 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		}
 		h.W.SetCat(ev.ID, ev.Var, sw.Belief{ev.Value: 1}, sw.Source{Kind: "metis", Who: ev.Member, Ref: ev.Rule}, ev.At)
 		h.W.Unlock()
+	case "discovered":
+		if ev.Home == nil {
+			return out, fmt.Errorf("home: discovered without a home")
+		}
+		f, err := h.Discover(*ev.Home, ev.At)
+		if err != nil {
+			return out, err
+		}
+		out.Found = &f
+	case "focus":
+		if ev.Member == "" {
+			return out, fmt.Errorf("home: focus without its member")
+		}
+		s := Subject{Member: ev.Member, What: ev.Var, Value: ev.Value}
+		if ev.Sel != nil {
+			s.Sel = *ev.Sel
+		}
+		f := h.Focus(s)
+		out.Subject = &f
+		h.W.Lock()
+		h.B.Settle()
+		if in(h.B.Members(), ev.Member) {
+			out.Lines = map[string][]string{ev.Member: h.B.Lines(ev.Member)}
+		}
+		h.W.Unlock()
+	case "act":
+		if ev.Do == nil {
+			return out, fmt.Errorf("home: act without a deed")
+		}
+		var err error
+		if out.Orders, out.Left, err = h.Act(ev.Member, *ev.Do, ev.Rule, ev.Seq, ev.At); err != nil {
+			return out, err
+		}
 	case "conclude":
 		h.W.Lock()
 		h.W.Conclude(ev.Member, ev.Fact, ev.On, ev.Rule, ev.At)
@@ -274,7 +320,7 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		h.W.Lock()
 		out.Due = h.due
 		h.due = nil
-		out.Changed = h.changed
+		out.Changed, out.Occurred = h.occurred(h.changed)
 		h.changed = nil
 		out.Wake, out.Lines = map[string]bool{}, map[string][]string{}
 		for _, m := range h.B.Members() {
@@ -339,6 +385,9 @@ func (h *Home) hash(numbers bool) string {
 		}
 	}
 	p("F %v %v %v %v %v\n", h.runFrom, h.feedUp, h.last, h.started, h.fans)
+	if h.focus != nil { // nothing while there is no subject: a world with none hashes as it did
+		p("U %v\n", *h.focus)
+	}
 	return hex.EncodeToString(d.Sum(nil)[:12])
 }
 
