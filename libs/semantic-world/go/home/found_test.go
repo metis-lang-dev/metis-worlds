@@ -3,6 +3,7 @@ package home
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -247,6 +248,19 @@ func TestTheFrameIsTheSubjectInClosedWords(t *testing.T) {
 	m.take(f.Lines["home"])
 	if !reflect.DeepEqual(f.Subject.Members, []string{"ground_kitchen_ceiling_light", "ground_kitchen_counter_lamp"}) {
 		t.Fatalf("%+v", f.Subject)
+	}
+	// an exception by a room's name that its only switch answers to too is the room (Nina's gate asks before a
+	// selection whether a name calls one thing: Called)
+	f = apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Floor: "ground", Except: []string{"kitchen"}}})
+	m.take(f.Lines["home"])
+	if slices.Contains(f.Subject.Members, "ground_kitchen_switch") || slices.Contains(f.Subject.Members, "ground_kitchen_counter_lamp") {
+		t.Fatalf("all but the kitchen: %+v", f.Subject)
+	}
+	for name, want := range map[string][]string{"kitchen": {"ground_kitchen"}, "Counter lamp": {"ground_kitchen_counter_lamp"},
+		"living room": {"ground_living_room"}, "garage door": nil} {
+		if got := h.Called(name); !slices.Equal(got, want) {
+			t.Fatalf("%q calls %v, want %v", name, got, want)
+		}
 	}
 	// a value: whether it fits the device's own bounds
 	m.take(apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature", Value: "45"}).Lines["home"])

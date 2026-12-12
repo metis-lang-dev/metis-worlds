@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -137,13 +138,21 @@ type Occurrence struct {
 // find: the one discovered thing called NAME among those OK admits: by handle, else by its words (a room's only
 // device of a kind is also "<the room's words> <kind>"). → its id, "" none or more than one.
 func (h *Home) find(name string, ok func(e *sw.Entry) bool) string {
+	if hit := h.calls(name, ok); len(hit) == 1 {
+		return hit[0]
+	}
+	return ""
+}
+
+// calls: every thing NAME calls that OK takes, in the home's order (its handle: that one alone).
+func (h *Home) calls(name string, ok func(e *sw.Entry) bool) []string {
 	x := h.wired()
 	if id := x.handle[name]; id != "" && ok(h.W.Entries[id]) {
-		return id
+		return []string{id}
 	}
 	q := said(name)
 	if len(q) == 0 {
-		return ""
+		return nil
 	}
 	var hit []string
 	for _, id := range h.inOrder() {
@@ -158,10 +167,36 @@ func (h *Home) find(name string, ok func(e *sw.Entry) bool) string {
 			}
 		}
 	}
-	if len(hit) == 1 {
-		return hit[0]
+	return hit
+}
+
+// excepted: what NAME calls as a selection's exception, a room or a device: a room and things in it called by one
+// name are the room (a room's only switch is called by the room's name too: "all but the kitchen" is the kitchen).
+func (h *Home) excepted(name string) []string {
+	hit := h.calls(name, func(e *sw.Entry) bool { return isDevice(e) || discovered(e, classRoom) })
+	if len(hit) < 2 {
+		return hit
 	}
-	return ""
+	room := map[string]bool{}
+	for _, id := range hit {
+		if discovered(h.W.Entries[id], classRoom) {
+			room[id] = true
+		}
+	}
+	return slices.DeleteFunc(hit, func(id string) bool { return room[h.W.Entries[id].In] })
+}
+
+// Called: the handles of every room and device NAME calls as a selection's exception: one, the thing it names;
+// none, nothing here is called so; more, it is ambiguous, and the selection leaves none of them out. For a question
+// before a selection is acted on (Nina's gate: "all but the shared lamp" asks which).
+func (h *Home) Called(name string) []string {
+	h.W.Lock()
+	defer h.W.Unlock()
+	var out []string
+	for _, id := range h.excepted(name) {
+		out = append(out, h.W.Entries[id].Attrs["handle"])
+	}
+	return out
 }
 
 // wordsFor: what a thing is called by: its own words; a room's only device of its kind also by the room's and the
@@ -248,8 +283,8 @@ func (h *Home) resolve(s Selection) Framed {
 	}
 	except := map[string]bool{}
 	for _, x := range s.Except {
-		if id := h.find(x, func(e *sw.Entry) bool { return isDevice(e) || discovered(e, classRoom) }); id != "" {
-			except[id] = true
+		if hit := h.excepted(x); len(hit) == 1 {
+			except[hit[0]] = true
 		}
 	}
 	for _, id := range h.inOrder() {
