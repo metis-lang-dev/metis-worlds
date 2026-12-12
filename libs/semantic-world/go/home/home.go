@@ -150,6 +150,7 @@ type Home struct {
 	therm    map[string][2]string // room → temperature, humidity entities
 	due      []sw.Sched           // the schedule's firings since the last settle event's Out
 	changed  []sw.Changed         // the watches' firings since the last settle event's Out
+	happened []Occurrence         // someone else's changes to discovered devices since then (climate.go)
 
 	wire     *wiring  // the discovered home's handles and entities (found.go): derived, rebuilt when it changes
 	focus    *Subject // the subject (subject.go): nil none
@@ -721,39 +722,12 @@ func (h *Home) ports() {
 			return v.P(a[0]), v.Src.Kind != "prior"
 		}})
 	rooms := keys(m.Rooms)
-	below := func(name, th string, def float64, below bool) func([]string) (float64, bool) {
-		return func(a []string) (float64, bool) {
-			v, ok := h.gaussKnown(a[0], name)
-			if !ok {
-				return 0, false
-			}
-			at := m.th(th, def)
-			// with a person's goal for the room, cold and warm are measured from it: under it or over it by the margin
-			if g, ok := w.Goal(a[0], name); ok {
-				if at = g + m.th("goal_margin_c", 1); below {
-					at = g - m.th("goal_margin_c", 1)
-				}
-			}
-			p := v.G.PBelow(at)
-			if !below {
-				p = 1 - p
-			}
-			return p, true
-		}
+	climate := func(c string) func([]string) (float64, bool) {
+		return func(a []string) (float64, bool) { return h.climate(a[0], c) }
 	}
-	h.B.Offer(&sw.Port{Name: "cold", Keys: one(rooms), Src: srcOf("temperature"), P: below("temperature", "room_cold_c", 19, true)})
-	h.B.Offer(&sw.Port{Name: "warm", Keys: one(rooms), Src: srcOf("temperature"), P: below("temperature", "room_warm_c", 26, false)})
-	h.B.Offer(&sw.Port{Name: "humid", Keys: one(rooms), Src: srcOf("humidity"), P: func(a []string) (float64, bool) {
-		v, ok := h.humidityKnown(a[0])
-		if !ok {
-			return 0, false
-		}
-		at := m.th("humid_pct", 65)
-		if g, ok := w.Goal(a[0], "humidity"); ok {
-			at = g + m.th("goal_margin_pct", 5)
-		}
-		return 1 - v.G.PBelow(at), true
-	}})
+	h.B.Offer(&sw.Port{Name: "cold", Keys: one(rooms), Src: srcOf("temperature"), P: climate("cold")})
+	h.B.Offer(&sw.Port{Name: "warm", Keys: one(rooms), Src: srcOf("temperature"), P: climate("warm")})
+	h.B.Offer(&sw.Port{Name: "humid", Keys: one(rooms), Src: srcOf("humidity"), P: climate("humid")})
 	h.B.Offer(&sw.Port{Name: "out_cold", Keys: one(units), Src: srcOf("outside"), P: func(a []string) (float64, bool) {
 		v, ok := h.gaussKnown(a[0], "outside")
 		if !ok || v.Unsure && v.G.Sd() > 1 {

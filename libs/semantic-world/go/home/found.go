@@ -3,6 +3,7 @@ package home
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,11 +62,13 @@ type DFloor struct {
 
 // DRoom is a room (an area), on its provider's floor FLOOR (its uid, "" none), with its presence sensor's entity.
 type DRoom struct {
-	UID      string   `json:"uid"`
-	Name     string   `json:"name"`
-	Floor    string   `json:"floor,omitempty"`
-	Words    []string `json:"words,omitempty"`
-	Presence string   `json:"presence,omitempty"`
+	UID         string   `json:"uid"`
+	Name        string   `json:"name"`
+	Floor       string   `json:"floor,omitempty"`
+	Words       []string `json:"words,omitempty"`
+	Presence    string   `json:"presence,omitempty"`
+	Temperature string   `json:"temperature,omitempty"` // its thermometer: a sensor in the room, in °C
+	Humidity    string   `json:"humidity,omitempty"`    // its hygrometer: a sensor in the room, in %
 }
 
 // Bounds are a level's: its least and greatest value, the values it takes when they are few (a fan's speeds as
@@ -136,9 +139,10 @@ type Found struct {
 
 // wiring is what is derived from the discovered entries (rebuilt when they change, and after a restore).
 type wiring struct {
-	handle map[string]string // handle → id
-	entity map[string]string // a device's or a setting's entity → id
-	radar  map[string]string // a room's presence entity → id
+	handle map[string]string    // handle → id
+	entity map[string]string    // a device's or a setting's entity → id
+	radar  map[string]string    // a room's presence entity → id
+	air    map[string][2]string // a room's thermometer or hygrometer → id, variable
 }
 
 const (
@@ -152,7 +156,7 @@ func (h *Home) wired() *wiring {
 	if h.wire != nil {
 		return h.wire
 	}
-	x := &wiring{handle: map[string]string{}, entity: map[string]string{}, radar: map[string]string{}}
+	x := &wiring{handle: map[string]string{}, entity: map[string]string{}, radar: map[string]string{}, air: map[string][2]string{}}
 	for id, e := range h.W.Entries {
 		if e.Attrs["uid"] == "" {
 			continue
@@ -163,6 +167,12 @@ func (h *Home) wired() *wiring {
 		case classRoom:
 			if r := e.Attrs["radar"]; r != "" {
 				x.radar[r] = id
+			}
+			if t := e.Attrs["thermo"]; t != "" {
+				x.air[t] = [2]string{id, "temperature"}
+			}
+			if t := e.Attrs["hygro"]; t != "" {
+				x.air[t] = [2]string{id, "humidity"}
 			}
 		default:
 			if en := e.Attrs["entity"]; en != "" {
@@ -279,12 +289,23 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 		if r.Presence != "" {
 			a["radar"] = r.Presence
 		}
+		if r.Temperature != "" {
+			a["thermo"] = r.Temperature
+		}
+		if r.Humidity != "" {
+			a["hygro"] = r.Humidity
+		}
 		e, err := entry(classRoom, r.UID, sw.KPlace, r.Name, in, a)
 		if err != nil {
 			return Found{}, err
 		}
-		if e.Vars["presence"] == nil {
-			w.Declare(e.ID, "presence", sw.VOdds, nil, nil)
+		for _, v := range []struct {
+			n string
+			k sw.VKind
+		}{{"presence", sw.VOdds}, {"temperature", sw.VGauss}, {"humidity", sw.VGauss}} {
+			if e.Vars[v.n] == nil {
+				w.Declare(e.ID, v.n, v.k, nil, nil)
+			}
 		}
 	}
 	// a room by its name, for a provider with no rooms of its own: the one room called so, of any source
@@ -459,16 +480,7 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 		} else if old != hd {
 			out.Renamed = append(out.Renamed, [2]string{old, hd})
 		}
-		if class == classRoom { // the world's own watches on the room's presence: it is left vacant, someone comes in
-			for _, o := range Occurrences {
-				slot, to := o+":"+id, map[string]string{"vacated": "no", "entered": "yes"}[o]
-				if e.Attrs["radar"] == "" {
-					w.Watches.Cancel(worldOwner, slot)
-				} else if _, ok := w.Watches.Get(worldOwner, slot); !ok {
-					w.Watches.Set(sw.Watch{Owner: worldOwner, Slot: slot, Subject: "someone in the " + e.Name, Key: sw.Key(id, "presence"), To: to, Margin: 0.2})
-				}
-			}
-		}
+		h.worldWatches(id) // what the world sees happen to it (climate.go)
 	}
 	h.gen++
 	return out, nil
@@ -670,7 +682,13 @@ func text(st *HAState, from string) string {
 // foundState folds a discovered device's or setting's state in.
 func (h *Home) foundState(id string, st *HAState, now float64) {
 	e := h.W.Entries[id]
-	if e == nil || !h.reach(id, st, now) {
+	if e == nil {
+		return
+	}
+	was, known := h.answered(id)
+	ok := h.reach(id, st, now)
+	h.foundReach(id, was, known, ok, now)
+	if !ok {
 		return
 	}
 	if e.Attrs["class"] == classSetting {
@@ -681,6 +699,7 @@ func (h *Home) foundState(id string, st *HAState, now float64) {
 		}
 		return
 	}
+	hers := h.waiting(id) // a command of hers on any of it: what the reading says is her deed's, side effects too
 	var read map[string]map[string]string
 	json.Unmarshal([]byte(e.Attrs["read"]), &read)
 	for _, name := range allKeys(read) {
@@ -693,7 +712,9 @@ func (h *Home) foundState(id string, st *HAState, now float64) {
 			val = read[name]["*"]
 		}
 		if in(v.Values, val) {
+			was, known := h.lastRead(id, name)
 			h.reading(id, name, val, src(st), now)
+			h.foundChange(id, name, val, was, known, hers, now)
 		}
 	}
 	var levels map[string]Bounds
@@ -735,6 +756,14 @@ func (h *Home) foundIngest(st *HAState, now float64) bool {
 		h.radarReading(id, st, now)
 		return true
 	}
+	if a, ok := x.air[st.EntityID]; ok {
+		r := h.P.TempR
+		if a[1] == "humidity" {
+			r = h.P.RhR
+		}
+		h.gauss(a[0], a[1], st, r, now)
+		return true
+	}
 	if id := x.entity[st.EntityID]; id != "" {
 		h.foundState(id, st, now)
 		return true
@@ -754,6 +783,12 @@ func (h *Home) foundTick(dt, now float64) {
 		case discovered(e, classRoom):
 			if rd := h.radar[id]; rd != nil && !rd.on && h.feedUp {
 				w.ObserveOdds(id, "presence", -rate*dt, sw.Source{Kind: "sensor", Who: "radar"}, now)
+			}
+			if v := e.Vars["temperature"]; v != nil {
+				v.G.Predict(dt, h.P.TempQ)
+			}
+			if v := e.Vars["humidity"]; v != nil {
+				v.G.Predict(dt, h.P.RhQ)
 			}
 		case isDevice(e):
 			for _, n := range allKeys(e.Vars) {
@@ -810,6 +845,14 @@ func (h *Home) foundInto(s *State) {
 				if sw.P(w.Var(id, "presence").Odds) >= 0.5 {
 					s.Presence[hd] = "occupied"
 				}
+			}
+			if v, known := h.gaussKnown(id, "temperature"); known {
+				c := &Climate{C: math.Round(v.G.Mean*10) / 10}
+				if hv, ok := h.humidityKnown(id); ok {
+					x := math.Round(hv.G.Mean)
+					c.RH = &x
+				}
+				s.Climate[hd] = c // as a mapped room's: a room's climate is its temperature, with its humidity if read
 			}
 		default:
 			t := Thing{Kind: e.Attrs["class"], Vars: map[string]string{}}

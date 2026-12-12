@@ -78,8 +78,17 @@ func (h *Home) Snapshot() ([]byte, error) {
 			return nil, err
 		}
 	}
-	if h.focus != nil { // likewise a further value, only when there is a subject
-		if err := e.Encode(*h.focus); err != nil {
+	if h.focus != nil || len(h.happened) > 0 { // likewise a further value, only when there is a subject (an empty
+		f := Subject{} //                         one, with no member, when there is none and something follows)
+		if h.focus != nil {
+			f = *h.focus
+		}
+		if err := e.Encode(f); err != nil {
+			return nil, err
+		}
+	}
+	if len(h.happened) > 0 { // what was seen happen and is not said yet: a settle says it
+		if err := e.Encode(h.happened); err != nil {
 			return nil, err
 		}
 	}
@@ -106,8 +115,12 @@ func (h *Home) Restore(b []byte) error {
 		}
 	}
 	var focus *Subject
-	if f := (Subject{}); dec.Decode(&f) == nil {
+	if f := (Subject{}); dec.Decode(&f) == nil && f.Member != "" {
 		focus = &f
+	}
+	var happened []Occurrence
+	if err := dec.Decode(&happened); err != nil && !errors.Is(err, io.EOF) {
+		return err
 	}
 	// gob drops empty maps: a writer must find them made
 	for _, e := range s.Entries {
@@ -169,8 +182,8 @@ func (h *Home) Restore(b []byte) error {
 	h.B.SetSnap(s.Board)
 	oldP, oldR, oldO, oldRF, oldF := h.pend, h.radar, h.out, h.runFrom, h.fans
 	oldFU, oldL, oldSt := h.feedUp, h.last, h.started
-	oldFocus := h.focus
-	h.focus, h.wire, h.frame = focus, nil, nil
+	oldFocus, oldH := h.focus, h.happened
+	h.focus, h.happened, h.wire, h.frame = focus, happened, nil, nil
 	h.gen++
 	h.pend, h.radar, h.out = map[string]*pending{}, map[string]*radar{}, map[string]*[2]float64{}
 	for k, p := range s.Pend {
@@ -197,7 +210,7 @@ func (h *Home) Restore(b []byte) error {
 		h.B.SetSnap(oldB)
 		h.pend, h.radar, h.out, h.runFrom, h.fans = oldP, oldR, oldO, oldRF, oldF
 		h.feedUp, h.last, h.started = oldFU, oldL, oldSt
-		h.focus, h.wire, h.frame = oldFocus, nil, nil
+		h.focus, h.happened, h.wire, h.frame = oldFocus, oldH, nil, nil
 		return fmt.Errorf("the restored world's hash is %s, the snapshot's %s", got, s.Hash)
 	}
 	h.sent, h.receipts = sent, nil

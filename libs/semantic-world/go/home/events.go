@@ -388,6 +388,9 @@ func (h *Home) hash(numbers bool) string {
 	if h.focus != nil { // nothing while there is no subject: a world with none hashes as it did
 		p("U %v\n", *h.focus)
 	}
+	if len(h.happened) > 0 { // likewise: what was seen happen and is not said yet (a settle says it)
+		p("H %v\n", h.happened)
+	}
 	return hex.EncodeToString(d.Sum(nil)[:12])
 }
 

@@ -1,7 +1,9 @@
 package home
 
 import (
+	"encoding/json"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -18,7 +20,7 @@ func house() Discovered {
 		Rooms: []DRoom{
 			{UID: "a1", Name: "Kitchen", Floor: "f0", Presence: "binary_sensor.kitchen_presence"},
 			{UID: "a2", Name: "Living room", Floor: "f0", Presence: "binary_sensor.living_presence"},
-			{UID: "a3", Name: "Bedroom", Floor: "f1"},
+			{UID: "a3", Name: "Bedroom", Floor: "f1", Temperature: "sensor.bedroom_temperature", Humidity: "sensor.bedroom_humidity"},
 		},
 		Devices: []DDevice{
 			{UID: "d1", Name: "Kitchen ceiling light", Room: "a1", Kind: "light", Entity: "light.kitchen_ceiling", Can: []string{"power", "level"},
@@ -56,6 +58,7 @@ func frame() *sw.Manifest {
 		"size":  n("subject_size"), "holds": n("subject_holds"), "can": q("subject_can"), "so": q("subject_so"),
 		"reach": q("subject_reach"), "fits": q("subject_fits"), "is": q("subject_is"), "marked": q("subject_marked"),
 		"presence": {From: map[string]string{"belief": "subject_presence"}, At: []float64{0.3, 0.7}, Names: []string{"vacant", "unsure", "occupied"}},
+		"climate":  {From: map[string]string{"belief": "subject_climate"}, At: []float64{0.5}, Names: []string{"no", "yes"}},
 	}}
 }
 
@@ -331,7 +334,9 @@ func TestAVacatedRoomOccursAndItsMarkIsKept(t *testing.T) {
 	read(t, h, 2)
 	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.kitchen_ceiling", "on"))})
 	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "on"))})
-	if out := apply(t, h, Event{At: 3, Kind: "settle"}); len(out.Occurred) != 0 {
+	// the light was read off, and is read on with no command of hers: someone turned it on (the room's presence has
+	// no reading before this one: its starting point, no occurrence)
+	if out := apply(t, h, Event{At: 3, Kind: "settle"}); len(out.Occurred) != 1 || out.Occurred[0].What != "turned_on" || out.Occurred[0].Subject.Device != "ground_kitchen_ceiling_light" {
 		t.Fatalf("%+v", out.Occurred)
 	}
 	apply(t, h, Event{At: 10, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "off"))})
@@ -388,12 +393,28 @@ func foundDay() []Event {
 		Event{At: 7, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature", Value: "20"},
 		Event{Seq: 4, At: 7, Kind: "act", Member: "home", Do: &Deed{Act: "set"}},
 		Event{At: 8, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "off"))},
-		Event{At: 30, Kind: "settle"},
+		Event{At: 9, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "21"))},
+		Event{At: 9, Kind: "ha_state", HA: ptr(st("sensor.bedroom_humidity", "50"))},
+		Event{At: 10, Kind: "settle"},
+		Event{At: 12, Kind: "ha_state", HA: ptr(st("light.counter", "on"))}, // by hand: said at the next settle
+		Event{At: 300, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "20.5"))},
+		Event{At: 300, Kind: "settle"},
+		Event{At: 600, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "20"))},
+		Event{At: 600, Kind: "settle"},
+		Event{At: 900, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "19.5"))},
+		Event{At: 900, Kind: "settle"},
+		Event{At: 1200, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "19"))},
+		Event{At: 1200, Kind: "settle"},
+		Event{At: 1500, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "18.4"))},
+		Event{At: 1500, Kind: "settle"},
+		Event{At: 1800, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "17.9"))},
+		Event{At: 1800, Kind: "settle"}, // the room's belief wanders between settles: a reading is weighed against it
+
 		Event{At: 31, Kind: "discovered", Home: &d2},
 		Event{At: 32, Kind: "focus", Member: "home", Sel: &Selection{Home: true, Kind: "light"}},
-		Event{At: 700, Kind: "settle"},
-		Event{At: 701, Kind: "focus", Member: "home"},
-		Event{At: 702, Kind: "settle"})
+		Event{At: 2200, Kind: "settle"},
+		Event{At: 2201, Kind: "focus", Member: "home"},
+		Event{At: 2202, Kind: "settle"})
 	return evs
 }
 
@@ -407,8 +428,14 @@ func TestAFoundHomeReplaysAndRestores(t *testing.T) {
 		outs = append(outs, apply(t, h, ev))
 		hashes = append(hashes, h.Hash())
 	}
-	if len(outs[len(evs)-3].Occurred) != 1 {
-		t.Fatalf("the day has no vacated kitchen: %+v", outs[len(evs)-3])
+	var said []string
+	for _, o := range outs {
+		for _, x := range o.Occurred {
+			said = append(said, x.What+" "+x.Subject.Room+x.Subject.Device)
+		}
+	}
+	if want := []string{"turned_on ground_kitchen_counter_lamp", "vacated ground_kitchen", "got_cold upper_bedroom"}; !reflect.DeepEqual(said, want) {
+		t.Fatalf("the day says %q, not %q", said, want)
 	}
 	for cut := 0; cut <= len(evs); cut++ {
 		a := found(t)
@@ -482,4 +509,166 @@ func TestALevelOfFewValuesIsOrderedAtItsNearest(t *testing.T) {
 	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{"upper_bedroom_fan", "already"}}) {
 		t.Fatalf("%+v %+v", out.Orders, out.Left)
 	}
+}
+
+// A discovered room's thermometer and hygrometer are the room's readings: in the state, in the frame of a subject
+// there, and the world says when the room got cold, warm or humid (once per crossing, the threshold's band its
+// hysteresis). A room with no reading has no such watch; a rediscovery without it takes the watch off.
+func TestADiscoveredRoomHasItsClimate(t *testing.T) {
+	if l, m := (&Map{Thresholds: map[string]json.RawMessage{"room_cold_c": json.RawMessage("[19, 20]")}}).band("room_cold_c", 19, 0.5); l != 19.5 || m != 0.5 {
+		t.Fatalf("a band [19, 20] is %v ± %v", l, m)
+	}
+	if l, m := (&Map{}).band("humid_pct", 65, 3); l != 65 || m != 3 {
+		t.Fatalf("no band: %v ± %v", l, m)
+	}
+	h := found(t)
+	fm := marking{}
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	var slots []string
+	for _, w := range h.W.Watches.Of(worldOwner) {
+		if strings.HasPrefix(w.Slot, "got_") {
+			slots = append(slots, w.Slot)
+		}
+	}
+	if want := []string{"got_cold:upper_bedroom", "got_humid:upper_bedroom", "got_warm:upper_bedroom"}; !reflect.DeepEqual(slots, want) {
+		t.Fatalf("the climate watches are %v", slots)
+	}
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "21"))})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("sensor.bedroom_humidity", "50"))})
+	apply(t, h, Event{At: 3, Kind: "settle"})
+	if c := h.State().Climate["upper_bedroom"]; c == nil || c.C != 21 || c.RH == nil || *c.RH != 50 {
+		t.Fatalf("the bedroom's climate is %+v", c)
+	}
+	if _, ok := h.State().Climate["ground_kitchen"]; ok {
+		t.Fatal("the kitchen has no thermometer")
+	}
+	// a subject in the room: its frame says how the room is
+	fm.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}}).Lines["home"])
+	fm.has(t, "climate(no, cold)", "climate(no, warm)", "climate(no, humid)")
+	fm.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home"}).Lines["home"])
+	// it cools by a quarter of a degree every five minutes, then warms again, then cools again; the air gets damp
+	var occ []Occurrence
+	at := 3.0
+	step := func(temp, rh float64) {
+		at += 300
+		apply(t, h, Event{At: at, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", strconv.FormatFloat(temp, 'f', -1, 64)))})
+		apply(t, h, Event{At: at, Kind: "ha_state", HA: ptr(st("sensor.bedroom_humidity", strconv.FormatFloat(rh, 'f', -1, 64)))})
+		occ = append(occ, apply(t, h, Event{At: at, Kind: "settle"}).Occurred...)
+	}
+	for x := 20.75; x >= 18; x -= 0.25 {
+		step(x, 50)
+	}
+	if len(occ) != 1 || occ[0].What != "got_cold" || occ[0].Subject.Room != "upper_bedroom" {
+		t.Fatalf("cooling to 18: %+v", occ)
+	}
+	fm.take(apply(t, h, Event{At: at, Kind: "focus", Member: "home", Sel: &Selection{Floor: "upper"}}).Lines["home"])
+	fm.has(t, "climate(yes, cold)", "climate(no, humid)")
+	fm.take(apply(t, h, Event{At: at, Kind: "focus", Member: "home"}).Lines["home"])
+	occ = nil
+	for _, x := range []float64{18.25, 18.5, 18.75, 19, 19.25, 19} { // inside the band: still cold, said once
+		step(x, 50)
+	}
+	if len(occ) != 0 {
+		t.Fatalf("inside the band: %+v", occ)
+	}
+	for _, x := range []float64{19.25, 19.5, 19.75, 20, 19.75, 19.5, 19.25, 19, 18.75, 18.5, 18.25} { // out of it, and back
+		step(x, 50)
+	}
+	if len(occ) != 1 || occ[0].What != "got_cold" {
+		t.Fatalf("warmed past the band and cooled again: %+v", occ)
+	}
+	occ = nil
+	for rh := 52.0; rh <= 74; rh += 2 {
+		step(18.25, rh)
+	}
+	if len(occ) != 1 || occ[0].What != "got_humid" || occ[0].Subject.Room != "upper_bedroom" {
+		t.Fatalf("damp: %+v", occ)
+	}
+	// the provider no longer lists the bedroom's thermometer: its temperature watches go, the humidity's stays
+	d := house()
+	d.Rooms[2].Temperature = ""
+	apply(t, h, Event{At: at + 1, Kind: "discovered", Home: &d})
+	slots = nil
+	for _, w := range h.W.Watches.Of(worldOwner) {
+		if strings.HasPrefix(w.Slot, "got_") {
+			slots = append(slots, w.Slot)
+		}
+	}
+	if !reflect.DeepEqual(slots, []string{"got_humid:upper_bedroom"}) {
+		t.Fatalf("after the thermometer went: %v", slots)
+	}
+	apply(t, h, Event{At: at + 2, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "30"))}) // no longer read
+	if c := h.State().Climate["upper_bedroom"]; c == nil || c.C == 30 {
+		t.Fatalf("a thermometer no longer listed is read: %+v", c)
+	}
+}
+
+// Someone else's change to a device is an occurrence, with the device as its subject; a change she ordered is a
+// receipt, not an occurrence; so is nothing about a device she ordered and that did not move, nor the first reading,
+// nor one after the device was away. A device that stops answering, and answers again, is one too.
+func TestSomeoneElsesChangeIsAnOccurrence(t *testing.T) {
+	h := found(t)
+	h.Receipts = true
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	read(t, h, 2)
+	said := func(at float64) []string {
+		var out []string
+		for _, o := range apply(t, h, Event{At: at, Kind: "settle"}).Occurred {
+			out = append(out, o.What+" "+o.Subject.Device+o.Subject.Room)
+		}
+		return out
+	}
+	if got := said(3); got != nil {
+		t.Fatalf("the first readings: %q", got)
+	}
+	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("light.living", "on"))})
+	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("cover.living_blind", "opening"))})
+	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("media_player.living", "playing"))})
+	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("light.living", "on"))}) // the same again: nothing new
+	if got, want := said(5), []string{"turned_on ground_living_room_light", "opened ground_living_room_blind", "played ground_living_room_speaker"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("by hand: %q", got)
+	}
+	// hers: the counter lamp on, read back
+	apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_kitchen_counter_lamp"}})
+	apply(t, h, Event{Seq: 1, At: 6, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on"}, Rule: "go"})
+	apply(t, h, Event{At: 7, Kind: "ha_state", HA: &HAState{EntityID: "light.counter", State: "on", Updated: 7}})
+	if got := said(8); got != nil {
+		t.Fatalf("her own deed, read back: %q", got)
+	}
+	// hers, with a side effect: the speaker, off, told to play, is read playing and on (its power was not ordered)
+	apply(t, h, Event{At: 8, Kind: "ha_state", HA: ptr(st("media_player.living", "off"))})
+	said(8)
+	apply(t, h, Event{At: 8, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_living_room_speaker"}})
+	apply(t, h, Event{Seq: 9, At: 8, Kind: "act", Member: "home", Do: &Deed{Act: "play"}, Rule: "go"})
+	apply(t, h, Event{At: 8, Kind: "focus", Member: "home"})
+	apply(t, h, Event{At: 8.5, Kind: "ha_state", HA: &HAState{EntityID: "media_player.living", State: "playing", Updated: 8.5}})
+	if got := said(8.5); got != nil {
+		t.Fatalf("her deed's side effect: %q", got)
+	}
+	// hers, and the lamp does not move: past the grace, unsure; the next reading says nothing of a change
+	apply(t, h, Event{At: 9, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_lamp"}})
+	apply(t, h, Event{Seq: 2, At: 9, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on"}, Rule: "go"})
+	apply(t, h, Event{At: 9, Kind: "focus", Member: "home"})
+	said(9 + DefaultParams.Grace + 1)
+	apply(t, h, Event{At: 30, Kind: "ha_state", HA: ptr(st("light.bedroom_lamp", "off"))})
+	if got := said(31); got != nil {
+		t.Fatalf("after her unconfirmed command: %q", got)
+	}
+	apply(t, h, Event{At: 32, Kind: "ha_state", HA: ptr(st("light.bedroom_lamp", "on"))}) // now someone turns it on
+	if got := said(33); !reflect.DeepEqual(got, []string{"turned_on upper_bedroom_lamp"}) {
+		t.Fatalf("by hand after: %q", got)
+	}
+	// away and back, changed meanwhile: lost, back, and no guess at what happened while it was away
+	apply(t, h, Event{At: 40, Kind: "ha_state", HA: ptr(st("light.bedroom_lamp", "unavailable"))})
+	if got := said(41); !reflect.DeepEqual(got, []string{"lost upper_bedroom_lamp"}) {
+		t.Fatalf("unavailable: %q", got)
+	}
+	apply(t, h, Event{At: 50, Kind: "ha_state", HA: ptr(st("light.bedroom_lamp", "off"))})
+	if got := said(51); !reflect.DeepEqual(got, []string{"back upper_bedroom_lamp"}) {
+		t.Fatalf("back: %q", got)
+	}
+	// an occurrence's subject is a subject like any: its frame
+	fm := marking{}
+	fm.take(apply(t, h, Event{At: 52, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_living_room_speaker"}}).Lines["home"])
+	fm.has(t, "scope(yes, device)", "is(all, playing, player)")
 }

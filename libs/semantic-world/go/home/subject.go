@@ -59,10 +59,11 @@ var Scopes = []string{"none", "device", "setting", "room", "floor", "home"}
 // States are the readings the frame gives by kind: how many of the subject's devices of a kind are so.
 var States = [][2]string{{"power", "on"}, {"motion", "open"}, {"playback", "playing"}, {"playback", "paused"}}
 
-// Occurrences are what the world sees happen to a subject.
-var Occurrences = []string{"vacated", "entered"}
+// Occurrences are what the world sees happen to a subject (climate.go): to a room, then to a device.
+var Occurrences = []string{"vacated", "entered", "got_cold", "got_warm", "got_humid",
+	"lost", "back", "turned_on", "turned_off", "opened", "shut", "played", "paused", "stopped"}
 
-// worldOwner owns the watches the world sets for itself (a room's presence).
+// worldOwner owns the watches the world sets for itself (a room's presence and climate, a device's reach).
 const worldOwner = "world"
 
 // Selection is which of the discovered home: the first of device, room, floor, home that is given. A name is a
@@ -478,6 +479,7 @@ func (h *Home) marked(member, mark, id string) bool {
 //	subject_is(V, K)      of its devices of kind K that have the reading, the share that are V: on | open | playing |
 //	                      paused (0 when it holds none)
 //	subject_presence()    someone is where the subject is: its room, the rooms of its floor, of the home
+//	subject_climate(C)    one of the rooms where the subject is is C: cold | warm | humid (climate.go)
 //	subject_marked(A)     the share of its devices its member marked with act A (her own deed on them)
 func (h *Home) framePorts() {
 	w := h.W
@@ -591,41 +593,27 @@ func (h *Home) framePorts() {
 		if h.focus == nil {
 			return 0, false
 		}
-		f := h.framed()
-		rooms := map[string]bool{}
-		switch f.Scope {
-		case "room":
-			rooms[h.wired().handle[f.Name]] = true
-		case "floor":
-			fl := h.wired().handle[f.Name]
-			for id, e := range w.Entries {
-				if discovered(e, classRoom) && e.In == fl {
-					rooms[id] = true
-				}
-			}
-		case "home":
-			for id, e := range w.Entries {
-				if discovered(e, classRoom) {
-					rooms[id] = true
-				}
-			}
-		case "device", "setting":
-			e := w.Entries[h.wired().handle[f.Name]]
-			if e != nil && e.Attrs["class"] == classSetting {
-				e = w.Entries[e.In]
-			}
-			if e != nil && discovered(w.Entries[e.In], classRoom) {
-				rooms[e.In] = true
-			}
-		}
 		none, known := 1.0, false
-		for id := range rooms {
+		for _, id := range h.subjectRooms() {
 			v := w.Var(id, "presence")
 			if v == nil || v.Src.Kind == "prior" || w.Entries[id].Attrs["radar"] == "" {
 				continue
 			}
 			known = true
 			none *= 1 - sw.P(v.Odds)
+		}
+		return 1 - none, known
+	}})
+	h.B.Offer(&sw.Port{Name: "subject_climate", Keys: each(Climates), Src: world, P: func(a []string) (float64, bool) {
+		if h.focus == nil {
+			return 0, false
+		}
+		none, known := 1.0, false
+		for _, id := range h.subjectRooms() {
+			if p, ok := h.climate(id, a[0]); ok {
+				known = true
+				none *= 1 - p
+			}
 		}
 		return 1 - none, known
 	}})
@@ -721,17 +709,51 @@ func (h *Home) Act(member string, d Deed, rule string, seq int64, now float64) (
 	return orders, left, nil
 }
 
-// occurred turns the world's own watches' firings into occurrences, and returns the others.
+// occurred turns the world's own watches' firings into occurrences, after someone else's changes seen as they were
+// read, and returns the other firings.
 func (h *Home) occurred(changed []sw.Changed) (rest []sw.Changed, out []Occurrence) {
+	out = append(out, h.happened...)
+	h.happened = nil
 	for _, c := range changed {
 		if c.Watch.Owner != worldOwner {
 			rest = append(rest, c)
 			continue
 		}
 		what, id, _ := strings.Cut(c.Watch.Slot, ":")
-		if e := h.W.Entries[id]; discovered(e, classRoom) {
+		switch e := h.W.Entries[id]; {
+		case discovered(e, classRoom):
 			out = append(out, Occurrence{What: what, Subject: Selection{Room: e.Attrs["handle"]}, At: c.At})
+		case isDevice(e):
+			out = append(out, Occurrence{What: what, Subject: Selection{Device: e.Attrs["handle"]}, At: c.At})
 		}
 	}
 	return rest, out
+}
+
+// subjectRooms: the rooms where the subject is: its room (a setting: its device's), the rooms of its floor, of the
+// home. Sorted.
+func (h *Home) subjectRooms() []string {
+	w := h.W
+	f := h.framed()
+	var out []string
+	switch f.Scope {
+	case "room":
+		out = append(out, h.wired().handle[f.Name])
+	case "floor", "home":
+		fl := h.wired().handle[f.Name]
+		for _, id := range sortedEntries(w) {
+			if e := w.Entries[id]; discovered(e, classRoom) && (f.Scope == "home" || e.In == fl) {
+				out = append(out, id)
+			}
+		}
+	case "device", "setting":
+		e := w.Entries[h.wired().handle[f.Name]]
+		if e != nil && e.Attrs["class"] == classSetting {
+			e = w.Entries[e.In]
+		}
+		if e != nil && discovered(w.Entries[e.In], classRoom) {
+			out = append(out, e.In)
+		}
+	}
+	return out
 }

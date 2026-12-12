@@ -44,7 +44,7 @@ func TestTheRealMapLoads(t *testing.T) {
 	if got := line(h, 0, "l1.power"); got != "living room light: not in Home Assistant yet" {
 		t.Fatalf("%q", got)
 	}
-	if ks := h.B.Ports(); !reflect.DeepEqual(ks, []string{"cold", "day", "humid", "light_on", "mode", "mood", "mood_new", "on", "out_cold", "overheating", "owner_near", "plugin", "present", "preset", "quiet", "reachable", "someone_home", "strain", "subject_can", "subject_fits", "subject_holds", "subject_is", "subject_marked", "subject_presence", "subject_reach", "subject_scope", "subject_size", "subject_so", "tv_on", "unit_on", "warm"}) {
+	if ks := h.B.Ports(); !reflect.DeepEqual(ks, []string{"cold", "day", "humid", "light_on", "mode", "mood", "mood_new", "on", "out_cold", "overheating", "owner_near", "plugin", "present", "preset", "quiet", "reachable", "someone_home", "strain", "subject_can", "subject_climate", "subject_fits", "subject_holds", "subject_is", "subject_marked", "subject_presence", "subject_reach", "subject_scope", "subject_size", "subject_so", "tv_on", "unit_on", "warm"}) {
 		t.Fatal(ks)
 	}
 }

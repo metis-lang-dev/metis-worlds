@@ -363,8 +363,8 @@ slot. The home is the world's instead, and the rules see it one subject at a tim
 argument, the rules and the closed loop: nina-narratives `methodology/HOME-MODEL.md`.)
 
 **The home as it is found** (`discovered`). A provider (a plugin: Home Assistant's, Tuya's, the ventilation's)
-tells the home it found, each time it looked: its floors, its rooms (each with its presence sensor, if it has one),
-its devices and their settings. A device comes with what it is (`kind`: Home Assistant's entity domain, refined by
+tells the home it found, each time it looked: its floors, its rooms (each with its presence sensor, its thermometer
+and its hygrometer, those it has), its devices and their settings. A device comes with what it is (`kind`: Home Assistant's entity domain, refined by
 its device class), what it can do (`can`: power, level, mode, motion, halt, playback), how its provider's state is
 read (`read`: per variable, state → value), its levels with their own bounds and its modes with their own options.
 The world keeps each as an entry and declares the variables of what it can do: `reach`; `power` on | off; `motion`
@@ -400,6 +400,7 @@ only, the world's own (`Kinds`, `Acts`, `Scopes`, `States`), so a package needs 
 | `subject_fits` | act | of those, the share the subject's value fits (their own bounds, their own options) |
 | `subject_is` | state, kind | of its devices of the kind, the share that are on, open, playing, paused |
 | `subject_presence` | | someone is where the subject is |
+| `subject_climate` | cold, warm, humid | one of the rooms where the subject is is so (the home's thresholds, or a person's goal for the room) |
 | `subject_marked` | act | the share of its devices the member marked with the act |
 
 A package quantises them with its own levels (`at: [0.000000001], names: [none, any]`; all of them:
@@ -419,13 +420,28 @@ which name no thing: it is a fact of the thing, kept in the world as the member'
 mark is one of the acts: her own deed on the thing, so its vocabulary is the world's and closed. A deed marks what
 it gave an order, takes a mark off what is now as it leaves it, and can be narrowed to the marked.
 
+**A room's climate** (`home/climate.go`). A discovered room's thermometer and hygrometer are read as a mapped
+room's are: a Gaussian each, wandering between settles, unknown once it has wandered past `Untrack`. `State().Climate`
+has the room by its handle; the frame's `subject_climate` reads the same probabilities as the mapped rooms' `cold`,
+`warm` and `humid` ports (one function, `climate`, for both).
+
 **Occurrences.** The world sees some things happen by itself and says so with their subject (`Out.Occurred`, at a
-settle): a room with a presence sensor left `vacated`, or `entered` (the world's own watches on its presence). The
-host brings each to the rules as it brings a person's words: focus on its subject, then the arrival.
+settle), once each:
+
+| subject | occurrence | seen by |
+|---|---|---|
+| a room | `vacated`, `entered` | the world's own watches on its presence (a room with a presence sensor) |
+| a room | `got_cold`, `got_warm`, `got_humid` | the world's own threshold watches on its temperature and humidity; the map's threshold pair (`room_cold_c: [19, 20]`) is the band, its middle the level and half its width the hysteresis; one value: ±0.5 °C, ±3 % |
+| a device | `lost`, `back` | a reading that says it does not answer, or answers again, after one that said otherwise (not a watch: unavailable makes every belief of the device unsure, its reach too, and a watch reads nothing unsure) |
+| a device | `turned_on`, `turned_off`, `opened`, `shut`, `played`, `paused`, `stopped` | someone else's change: a reading that differs from the last one read, with no command of hers waiting on the device (on any of it: a player she told to play turns on). A change she ordered is a receipt; the first reading, one after the device was away and one after her command went unconfirmed are no change (what it was is not known then) |
+
+A device's occurrences are seen as the reading comes and said at the next settle: until then they wait, in the hash
+and the snapshot (a further value). The host brings each to the rules as it brings a person's words: focus on its
+subject, then the arrival.
 
 **What it is part of:** the fold (three events), the hash (the entries; the subject only while there is one) and
 the snapshot (the subject a further value). The derived wiring (handle → entry, entity → entry) is rebuilt from the
 entries. `home/found_test.go` holds a day of a discovered home replayed and restored at every cut.
 
-**Not yet:** a discovered room's temperature and humidity (they come by the map still); occurrences other than a
-room's presence; more than one subject at a time.
+**Not yet:** more than one subject at a time; a person's goal for a discovered room moving its climate watches (the
+frame reads the goal; the watches keep the home's thresholds).
