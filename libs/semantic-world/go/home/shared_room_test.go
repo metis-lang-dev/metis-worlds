@@ -92,3 +92,47 @@ func TestAHandleIsOneOfWhatANameCalls(t *testing.T) {
 		t.Fatalf("\"hall\" calls %v", got)
 	}
 }
+
+// Two rooms of two providers that come to be called by one name (one renamed; or kept from before rooms were
+// joined, as Pascal's world was in its snapshot) become one at the next discovery, whichever provider comes first:
+// the one whose id comes first stays, the other provider's devices move to it, and the emptied room goes.
+func TestTwoRoomsCalledAlikeBecomeOne(t *testing.T) {
+	onoff := map[string]map[string]string{"power": {"off": "off", "*": "on"}}
+	prana := func(name string) Discovered {
+		return Discovered{Source: "prana", Rooms: []DRoom{{UID: "r", Name: name}},
+			Devices: []DDevice{{UID: "u1", Name: "badriom", Room: "r", Kind: "fan", Entity: "fan.prana_badriom", Can: []string{"power"}, Read: onoff}}}
+	}
+	tuya := Discovered{Source: "tuya", Rooms: []DRoom{{UID: "bedroom", Name: "bedroom", Temperature: "sensor.tuya_bed_temperature"}},
+		Devices: []DDevice{{UID: "l1", Name: "LED ceiling", Room: "bedroom", Kind: "light", Entity: "light.tuya_l1", Can: []string{"power"}, Read: onoff}}}
+	for _, last := range []string{"prana", "tuya"} {
+		h := found(t)
+		apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(prana("master"))})
+		apply(t, h, Event{At: 2, Kind: "discovered", Home: ptr(tuya)})
+		if got := h.Called("bedroom"); len(got) != 1 {
+			t.Fatalf("before the rename: %v", got)
+		}
+		apply(t, h, Event{At: 3, Kind: "discovered", Home: ptr(prana("bedroom"))}) // two rooms called bedroom now
+		if last == "tuya" {
+			apply(t, h, Event{At: 4, Kind: "discovered", Home: ptr(tuya)})
+		}
+		apply(t, h, Event{At: 5, Kind: "discovered", Home: ptr(tuya)})
+		apply(t, h, Event{At: 6, Kind: "discovered", Home: ptr(prana("bedroom"))})
+		rooms := 0
+		for _, e := range h.W.Entries {
+			if discovered(e, classRoom) {
+				rooms++
+			}
+		}
+		if got := h.Called("bedroom"); len(got) != 1 || rooms != 1 {
+			t.Fatalf("%s last: \"bedroom\" calls %v, %d rooms", last, got, rooms)
+		}
+		f := apply(t, h, Event{At: 7, Kind: "focus", Member: "home", Sel: &Selection{Room: "bedroom"}})
+		if len(f.Subject.Members) != 2 {
+			t.Fatalf("%s last: the bedroom holds %v", last, f.Subject.Members)
+		}
+		f = apply(t, h, Event{At: 7, Kind: "focus", Member: "home", Sel: &Selection{Home: true, Except: []string{"bedroom"}}})
+		if len(f.Subject.Members) != 0 {
+			t.Fatalf("%s last: all but the bedroom is %v", last, f.Subject.Members)
+		}
+	}
+}

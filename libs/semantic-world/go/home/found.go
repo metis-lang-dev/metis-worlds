@@ -308,6 +308,7 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 		return "" // none, or several: a room of its own
 	}
 	var findings []string
+	var left []string // its own rooms that joined another's, gone once nothing is in them
 	for _, f := range d.Floors {
 		if _, err := entry(classFloor, f.UID, sw.KPlace, f.Name, "home",
 			map[string]string{"class": classFloor, "words": jsonOf(said(append([]string{f.Name}, f.Words...)...))}); err != nil {
@@ -323,11 +324,17 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 				findings = append(findings, fmt.Sprintf("room %s names a floor %s that %s did not list", r.Name, r.Floor, d.Source))
 			}
 		}
-		if _, own := known[key(classRoom, r.UID)]; !own {
-			if id := joins(r.Name); id != "" {
+		// a room of its own already called so too (renamed to another's name, or kept from before rooms were joined:
+		// Pascal's world, restored from a snapshot): the two are one, and the one whose id comes first stays, so each
+		// provider comes to the same one; this one's devices move to it, and its own room goes once it is empty
+		if own, isOwn := known[key(classRoom, r.UID)]; !isOwn || w.Entries[own] == nil || discovered(w.Entries[own], classRoom) {
+			if id := joins(r.Name); id != "" && (!isOwn || id < own) {
 				k := key(classRoom, r.UID)
 				if seen[k] {
 					return Found{}, fmt.Errorf("home: %s names %s %q twice", d.Source, classRoom, r.UID)
+				}
+				if isOwn {
+					left = append(left, own)
 				}
 				seen[k], known[k] = true, id
 				e := w.Entries[id]
@@ -479,6 +486,11 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 			}
 		}
 		return false
+	}
+	for _, id := range left {
+		if w.Entries[id] != nil && !holds(id) {
+			gone(id)
+		}
 	}
 	for _, class := range []string{classSetting, "device", classRoom, classFloor} {
 		for _, k := range allKeys(known) {
