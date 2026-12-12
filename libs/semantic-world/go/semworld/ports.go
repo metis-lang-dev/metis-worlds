@@ -54,10 +54,7 @@ type Manifest struct {
 	Name    string                `yaml:"-"`
 	Beliefs map[string]BeliefSpec `yaml:"beliefs"`
 	Levels  map[string]LevelSpec  `yaml:"levels"`
-	// Marks are the facts the package keeps about things of the world ("I turned this one off"): a closed
-	// vocabulary of its rules, which an adapter may offer a port over (home: subject_marked).
-	Marks []string `yaml:"marks"`
-	Clock struct {
+	Clock   struct {
 		Beats  int     `yaml:"beats"`
 		Period float64 `yaml:"period"`
 	} `yaml:"clock"`
@@ -379,14 +376,6 @@ func (b *Board) State() BoardState {
 		}
 	}
 	return BoardState{Levels: b.levels, C: b.c, Last: last, PV: b.pv, Seen: b.seen, Beat: b.beat}
-}
-
-// Marks are MEMBER's marks (its manifest's).
-func (b *Board) Marks(member string) []string {
-	if m := b.members[member]; m != nil {
-		return m.Marks
-	}
-	return nil
 }
 
 // Members are the joined members' names, sorted.

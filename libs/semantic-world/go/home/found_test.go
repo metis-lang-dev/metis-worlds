@@ -51,7 +51,7 @@ func frame() *sw.Manifest {
 	n := func(port string) sw.LevelSpec {
 		return sw.LevelSpec{From: map[string]string{"belief": port}, At: []float64{0.25, 0.75}, Names: []string{"none", "one", "many"}}
 	}
-	return &sw.Manifest{Name: "home", Marks: []string{"auto_off"}, Levels: map[string]sw.LevelSpec{
+	return &sw.Manifest{Name: "home", Levels: map[string]sw.LevelSpec{
 		"scope": {From: map[string]string{"belief": "subject_scope"}, At: []float64{0.5}, Names: []string{"no", "yes"}},
 		"size":  n("subject_size"), "holds": n("subject_holds"), "can": q("subject_can"), "so": q("subject_so"),
 		"reach": q("subject_reach"), "fits": q("subject_fits"), "is": q("subject_is"), "marked": q("subject_marked"),
@@ -222,7 +222,7 @@ func TestTheFrameIsTheSubjectInClosedWords(t *testing.T) {
 	}
 	m.has(t, "scope(yes, device)", "scope(no, room)", "size(one)", "holds(one, light)", "holds(none, shade)", "can(all, turn_on)", "can(none, open)",
 		"so(all, turn_on)", "so(none, turn_off)", "reach(all, turn_off)", "is(all, on, light)", "is(none, on, switch)", "!presence(vacant)",
-		"marked(none, auto_off)", "!so(none, open)", "fits(all, turn_on)")
+		"marked(none, turn_off)", "!so(none, open)", "fits(all, turn_on)")
 	// by the words it is called by, and a room's only device of a kind by the room and the kind
 	for words, hd := range map[string]string{"Counter lamp": "ground_kitchen_counter_lamp", "kitchen switch": "ground_kitchen_switch",
 		"upstairs bedroom thermostat": "upper_bedroom_thermostat", "thermostat eco offset": "upper_bedroom_thermostat_eco_offset"} {
@@ -345,8 +345,8 @@ func TestAVacatedRoomOccursAndItsMarkIsKept(t *testing.T) {
 	}
 	// the host brings the occurrence to the rules with its subject; the deed marks what it turned off
 	m.take(apply(t, h, Event{At: 2000, Kind: "focus", Member: "home", Sel: &occ[0].Subject}).Lines["home"])
-	m.has(t, "scope(yes, room)", "presence(vacant)", "is(some, on, light)", "marked(none, auto_off)")
-	out := apply(t, h, Event{At: 2000, Kind: "act", Member: "home", Do: &Deed{Act: "turn_off", Kind: "light", Mark: "auto_off"}, Rule: "vacant_off"})
+	m.has(t, "scope(yes, room)", "presence(vacant)", "is(some, on, light)", "marked(none, turn_off)")
+	out := apply(t, h, Event{At: 2000, Kind: "act", Member: "home", Do: &Deed{Act: "turn_off", Kind: "light", Mark: "turn_off"}, Rule: "vacant_off"})
 	if len(out.Orders) != 1 || out.Orders[0].Handle != "ground_kitchen_ceiling_light" {
 		t.Fatalf("%+v", out.Orders)
 	}
@@ -360,13 +360,13 @@ func TestAVacatedRoomOccursAndItsMarkIsKept(t *testing.T) {
 		t.Fatalf("%+v", back)
 	}
 	m.take(apply(t, h, Event{At: 2101, Kind: "focus", Member: "home", Sel: &back[0].Subject}).Lines["home"])
-	m.has(t, "presence(occupied)", "marked(some, auto_off)", "is(none, on, light)")
-	out = apply(t, h, Event{At: 2101, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on", Only: "auto_off", Unmark: "auto_off"}, Rule: "welcome"})
+	m.has(t, "presence(occupied)", "marked(some, turn_off)", "is(none, on, light)")
+	out = apply(t, h, Event{At: 2101, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on", Only: "turn_off", Unmark: "turn_off"}, Rule: "welcome"})
 	if len(out.Orders) != 1 || out.Orders[0].Handle != "ground_kitchen_ceiling_light" {
 		t.Fatalf("%+v %+v", out.Orders, out.Left)
 	}
 	m.take(apply(t, h, Event{At: 2101, Kind: "focus", Member: "home", Sel: &back[0].Subject}).Lines["home"])
-	m.has(t, "marked(none, auto_off)")
+	m.has(t, "marked(none, turn_off)")
 }
 
 // foundDay: a day of a discovered home, as events.
@@ -382,7 +382,7 @@ func foundDay() []Event {
 		Event{At: 2, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_presence", "on"))},
 		Event{At: 3, Kind: "settle"},
 		Event{At: 4, Kind: "focus", Member: "home", Sel: &Selection{Room: "kitchen"}},
-		Event{Seq: 3, At: 4, Kind: "act", Member: "home", Do: &Deed{Act: "turn_off", Kind: "light", Mark: "auto_off"}, Rule: "r"},
+		Event{Seq: 3, At: 4, Kind: "act", Member: "home", Do: &Deed{Act: "turn_off", Kind: "light", Mark: "turn_off"}, Rule: "r"},
 		Event{At: 5, Kind: "ha_state", HA: ptr(st("light.kitchen_ceiling", "off"))},
 		Event{At: 6, Kind: "settle"},
 		Event{At: 7, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_thermostat"}, Var: "temperature", Value: "20"},

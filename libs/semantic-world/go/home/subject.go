@@ -3,7 +3,6 @@ package home
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -30,8 +29,8 @@ import (
 //	              (those that can, that answer, that are not so already), each one's prediction, and the orders
 //	              the host hands to each device's provider.
 //	the mark      what a package remembers about a thing ("I turned this one off") is a fact of the thing, kept in
-//	              the world by the package's name: the frame says how many of the subject carry it, a deed can be
-//	              narrowed to them.
+//	              the world by the package's name. A mark is one of the acts: her own deed on the thing. The frame
+//	              says how many of the subject carry it, and a deed can be narrowed to them.
 //
 // So a rule reads "the subject's lights: some are on; nobody is there" and never "l3 is on, r2 is vacant", and the
 // same ground rules serve a home of three devices and one of three hundred.
@@ -98,11 +97,11 @@ type Framed struct {
 type Deed struct {
 	Act    string `json:"act,omitempty"`    // "": only the mark
 	Kind   string `json:"kind,omitempty"`   // only the subject's devices of this kind
-	Only   string `json:"only,omitempty"`   // only those the member marked so
+	Only   string `json:"only,omitempty"`   // only those the member marked with this act
 	What   string `json:"what,omitempty"`   // the subject's, when not given
 	Value  string `json:"value,omitempty"`  // the subject's, when not given
-	Mark   string `json:"mark,omitempty"`   // mark what the deed acted on
-	Unmark string `json:"unmark,omitempty"` // take this mark off what the deed acted on
+	Mark   string `json:"mark,omitempty"`   // mark what the deed gave an order with this act (its own, as a rule)
+	Unmark string `json:"unmark,omitempty"` // take this act's mark off what is now as the deed leaves it
 }
 
 // Order is one device's part of a deed: what its provider is asked.
@@ -432,22 +431,6 @@ func count(n int) float64 {
 	return 1
 }
 
-// marks are the facts the joined packages keep about things (their manifests' marks), sorted.
-func (h *Home) marks() []string {
-	seen := map[string]bool{}
-	for _, m := range h.B.Members() {
-		for _, k := range h.B.Marks(m) {
-			seen[k] = true
-		}
-	}
-	out := make([]string, 0, len(seen))
-	for k := range seen {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
 func markFact(mark, id string) string { return mark + "@" + id }
 
 func (h *Home) marked(member, mark, id string) bool {
@@ -473,7 +456,7 @@ func (h *Home) marked(member, mark, id string) bool {
 //	subject_is(V, K)      of its devices of kind K that have the reading, the share that are V: on | open | playing |
 //	                      paused (0 when it holds none)
 //	subject_presence()    someone is where the subject is: its room, the rooms of its floor, of the home
-//	subject_marked(M)     the share of its devices its member marked M
+//	subject_marked(A)     the share of its devices its member marked with act A (her own deed on them)
 func (h *Home) framePorts() {
 	w := h.W
 	world := func([]string) sw.Source { return sw.Source{Kind: "world", Who: "subject"} }
@@ -624,14 +607,7 @@ func (h *Home) framePorts() {
 		}
 		return 1 - none, known
 	}})
-	h.B.Offer(&sw.Port{Name: "subject_marked", Src: world, Keys: keyed(func() [][]string {
-		ms := h.marks()
-		out := make([][]string, len(ms))
-		for i, m := range ms {
-			out[i] = []string{m}
-		}
-		return out
-	}), P: func(a []string) (float64, bool) {
+	h.B.Offer(&sw.Port{Name: "subject_marked", Src: world, Keys: each(Acts), P: func(a []string) (float64, bool) {
 		if h.focus == nil {
 			return 0, false
 		}
@@ -650,9 +626,11 @@ func (h *Home) Act(member string, d Deed, rule string, seq int64, now float64) (
 		h.W.Unlock()
 		return nil, nil, fmt.Errorf("home: act: %s has no subject", member)
 	}
-	if _, ok := actOf[d.Act]; d.Act != "" && !ok {
-		h.W.Unlock()
-		return nil, nil, fmt.Errorf("home: act: no act %q (%s)", d.Act, strings.Join(Acts, ", "))
+	for _, a := range []string{d.Act, d.Only, d.Mark, d.Unmark} { // a mark is an act too: her own deed on the thing
+		if _, ok := actOf[a]; a != "" && !ok {
+			h.W.Unlock()
+			return nil, nil, fmt.Errorf("home: act: no act %q (%s)", a, strings.Join(Acts, ", "))
+		}
 	}
 	what, value := d.What, d.Value
 	if what == "" {

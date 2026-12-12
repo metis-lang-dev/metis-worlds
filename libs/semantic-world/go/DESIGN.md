@@ -385,7 +385,8 @@ named by handle or by the words a thing is called by, and, for an act that sets 
 One subject at a time: it is the home's attention.
 
 **The frame.** What the world believes about the subject, as ordinary belief ports whose keys are closed vocabulary
-only (`Kinds`, `Acts`, `Scopes`, the packages' `marks`):
+only, the world's own (`Kinds`, `Acts`, `Scopes`, `States`), so a package needs nothing in its manifest but the
+`beliefs:` and `levels:` it reads them by:
 
 | port | keys | reads |
 |---|---|---|
@@ -398,10 +399,11 @@ only (`Kinds`, `Acts`, `Scopes`, the packages' `marks`):
 | `subject_fits` | act | of those, the share the subject's value fits (their own bounds, their own options) |
 | `subject_is` | state, kind | of its devices of the kind, the share that are on, open, playing, paused |
 | `subject_presence` | | someone is where the subject is |
-| `subject_marked` | mark | the share of its devices the member marked so |
+| `subject_marked` | act | the share of its devices the member marked with the act |
 
-A package quantises them with its own levels (`at: [0.01, 0.99], names: [none, some, all]`) and reads them as any
-level: `$can(all, turn_on)`. The ports have their keys once a home is discovered, so a world with none hashes as it
+A package quantises them with its own levels (`at: [0.000000001], names: [none, any]`; all of them:
+`at: [0.999999999], names: ["no", "yes"]`: a level's threshold lies inside 0..1) and reads them as any level:
+`$able(any, turn_on)`. The ports have their keys once a home is discovered, so a world with none hashes as it
 did; they know them while there is a subject. `focus` returns the member's level lines at once; a `settle` keeps
 them current.
 
@@ -412,9 +414,9 @@ prediction, read back after the grace like any command; the others are left, eac
 unreachable, unfit, already). The host hands each order to its provider and says what was left.
 
 **The mark.** What a package remembers about a thing ("I turned this one off") cannot be an atom of its rules,
-which name no thing: it is a fact of the thing, kept in the world as the member's conclusion (`<mark>@<entry>`). A
-deed marks what it gave an order, takes a mark off what is now as it leaves it, and can be narrowed to the marked.
-The marks a package uses are its manifest's (`marks:`), the keys of `subject_marked`.
+which name no thing: it is a fact of the thing, kept in the world as the member's conclusion (`<act>@<entry>`). A
+mark is one of the acts: her own deed on the thing, so its vocabulary is the world's and closed. A deed marks what
+it gave an order, takes a mark off what is now as it leaves it, and can be narrowed to the marked.
 
 **Occurrences.** The world sees some things happen by itself and says so with their subject (`Out.Occurred`, at a
 settle): a room with a presence sensor left `vacated`, or `entered` (the world's own watches on its presence). The
