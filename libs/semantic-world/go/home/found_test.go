@@ -434,3 +434,52 @@ func TestAFoundHomeReplaysAndRestores(t *testing.T) {
 		}
 	}
 }
+
+// A level that takes few values is ordered, predicted and read back at the one nearest the value asked (met on a
+// running Home Assistant: a fan of two speeds asked 51 % went to its nearest speed, and the world, which had
+// predicted 51, was surprised by a device that had obeyed).
+func TestALevelOfFewValuesIsOrderedAtItsNearest(t *testing.T) {
+	two := Bounds{Min: fp(0), Max: fp(100), Takes: []float64{0, 50, 100}}
+	three := Bounds{Min: fp(0), Max: fp(100), Takes: []float64{0, 33, 66, 100}} // Home Assistant's own rounding
+	for _, c := range []struct {
+		b        Bounds
+		in, want string
+	}{
+		{two, "51", "50"},
+		{two, "75", "100"}, // of two equally near, the greater
+		{three, "40", "33"},
+		{three, "90", "100"},
+		{Bounds{Min: fp(16), Max: fp(30), Takes: []float64{22, 22.5, 23}}, "22.3", "22.5"},
+		{Bounds{Min: fp(0), Max: fp(100)}, "51", "51"}, // any value: as asked
+		{two, "130", "130"}, // out of its bounds: fits' to refuse
+		{two, "half", "half"},
+	} {
+		if got := stepped(c.b, c.in); got != c.want {
+			t.Errorf("%+v %s: %s, want %s", c.b, c.in, got, c.want)
+		}
+	}
+	h := found(t)
+	h.Receipts = true
+	home := house()
+	home.Devices = append(home.Devices, DDevice{UID: "dfan", Name: "Fan", Room: "a3", Kind: "fan", Entity: "fan.bedroom", Can: []string{"power", "level"},
+		Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}, Levels: map[string]Bounds{"percentage": {Min: fp(0), Max: fp(100), Takes: []float64{0, 50, 100}, From: "percentage"}}})
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: &home})
+	read(t, h, 2)
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: &HAState{EntityID: "fan.bedroom", State: "on", Attributes: map[string]any{"percentage": 100.0}}})
+	apply(t, h, Event{At: 2, Kind: "settle"})
+	apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_fan"}, Var: "percentage", Value: "51"})
+	out := apply(t, h, Event{Seq: 5, At: 3, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
+	if len(out.Orders) != 1 || out.Orders[0].Value != "50" {
+		t.Fatalf("%+v %+v", out.Orders, out.Left)
+	}
+	out = apply(t, h, Event{At: 5, Kind: "ha_state", HA: &HAState{EntityID: "fan.bedroom", State: "on", Attributes: map[string]any{"percentage": 50.0}, Updated: 4}})
+	if len(out.Receipts) != 1 || out.Receipts[0].End != Confirmed || len(out.Surprises) != 0 {
+		t.Fatalf("%+v %+v", out.Receipts, out.Surprises)
+	}
+	// asked again, at a value of the same step: it is already so
+	apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_fan"}, Var: "percentage", Value: "60"})
+	out = apply(t, h, Event{At: 6, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
+	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{"upper_bedroom_fan", "already"}}) {
+		t.Fatalf("%+v %+v", out.Orders, out.Left)
+	}
+}

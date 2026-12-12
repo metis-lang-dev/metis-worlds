@@ -3,6 +3,7 @@ package home
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -267,7 +268,9 @@ func (h *Home) resolve(s Selection) Framed {
 func can(e *sw.Entry, c string) bool { return in(strings.Fields(e.Attrs["can"]), c) }
 
 // target: the variable ACT leaves on E and its value, and whether E can take the act at all. set: WHAT names the
-// level or the mode (none given: the device's only one); a setting has its value.
+// level or the mode (none given: the device's only one); a setting has its value. A level that takes few values
+// is left at the one nearest the value asked (a fan of two speeds asked 51 % is at 50): that is what is ordered,
+// predicted and read back.
 func (h *Home) target(e *sw.Entry, act, what, value string) (variable, val string, able bool) {
 	a, known := actOf[act]
 	if !known {
@@ -283,7 +286,9 @@ func (h *Home) target(e *sw.Entry, act, what, value string) (variable, val strin
 		return a[1], a[2], true
 	}
 	if e.Attrs["class"] == classSetting {
-		return "value", value, true
+		var b Bounds
+		json.Unmarshal([]byte(e.Attrs["bounds"]), &b)
+		return "value", stepped(b, value), true
 	}
 	var levels map[string]Bounds
 	var modes map[string]Options
@@ -297,8 +302,8 @@ func (h *Home) target(e *sw.Entry, act, what, value string) (variable, val strin
 			what = n
 		}
 	}
-	if _, ok := levels[what]; ok {
-		return what, value, true
+	if b, ok := levels[what]; ok {
+		return what, stepped(b, value), true
 	}
 	if _, ok := modes[what]; ok {
 		return what, value, true
@@ -312,6 +317,23 @@ func within(b Bounds, value string) bool {
 		return false
 	}
 	return (b.Min == nil || z >= *b.Min) && (b.Max == nil || z <= *b.Max)
+}
+
+// stepped: VALUE as a level that takes few values will have it: the nearest of them (of two equally near, the
+// greater). A value that is no number, one out of the bounds and a level that takes any value are left as they
+// are: whether they fit is fits'.
+func stepped(b Bounds, value string) string {
+	if len(b.Takes) == 0 || !within(b, value) {
+		return value
+	}
+	z, _ := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	best := b.Takes[0]
+	for _, x := range b.Takes[1:] {
+		if d, e := math.Abs(x-z), math.Abs(best-z); d < e || d == e && x > best {
+			best = x
+		}
+	}
+	return strconv.FormatFloat(best, 'f', -1, 64)
 }
 
 // fits: VALUE is one E's VARIABLE can be set to (its own bounds, its own options; a mode with no options listed

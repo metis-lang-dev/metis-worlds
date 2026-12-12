@@ -369,7 +369,8 @@ its device class), what it can do (`can`: power, level, mode, motion, halt, play
 read (`read`: per variable, state → value), its levels with their own bounds and its modes with their own options.
 The world keeps each as an entry and declares the variables of what it can do: `reach`; `power` on | off; `motion`
 open | shut; `playback` playing | paused | idle; each level and each mode by its provider's own name; a setting's
-`value`. A level holds the value last read or commanded (an open categorical: no fixed domain). Nothing is
+`value`. A level holds the value last read or commanded (an open categorical: no fixed domain). A level that takes
+few values (`takes`: a fan's speeds as percentages) is ordered and predicted at the one nearest the value asked. Nothing is
 numbered and nothing is dropped for want of a slot.
 
 **Identity and handle.** A thing's identity is its provider's (source, uid). Its handle is derived from where it is
@@ -403,8 +404,8 @@ only, the world's own (`Kinds`, `Acts`, `Scopes`, `States`), so a package needs 
 
 A package quantises them with its own levels (`at: [0.000000001], names: [none, any]`; all of them:
 `at: [0.999999999], names: ["no", "yes"]`: a level's threshold lies inside 0..1) and reads them as any level:
-`$able(any, turn_on)`. The ports have their keys once a home is discovered, so a world with none hashes as it
-did; they know them while there is a subject. `focus` returns the member's level lines at once; a `settle` keeps
+`$able(any, turn_on)`. The ports have their keys once a home is discovered or a subject is named, so a world with
+neither hashes as it did; they know them while there is a subject. `focus` returns the member's level lines at once; a `settle` keeps
 them current.
 
 **The deed** (`act`). What a rule decided is carried out by the world on the subject: of its devices (narrowed to a

@@ -68,11 +68,14 @@ type DRoom struct {
 	Presence string   `json:"presence,omitempty"`
 }
 
-// Bounds are a level's: its least and greatest value, and the state attribute it is read from ("": the state).
+// Bounds are a level's: its least and greatest value, the values it takes when they are few (a fan's speeds as
+// percentages, a thermostat's half degrees; none: any value within the bounds), and the state attribute it is read
+// from ("": the state).
 type Bounds struct {
-	Min  *float64 `json:"min,omitempty"`
-	Max  *float64 `json:"max,omitempty"`
-	From string   `json:"from,omitempty"`
+	Min   *float64  `json:"min,omitempty"`
+	Max   *float64  `json:"max,omitempty"`
+	Takes []float64 `json:"takes,omitempty"`
+	From  string    `json:"from,omitempty"`
 }
 
 // Options are a mode's: its values, and the state attribute it is read from ("": the state).
@@ -102,13 +105,14 @@ type DDevice struct {
 
 // DSetting is one adjustable value of a device: a number within bounds, or one of options.
 type DSetting struct {
-	UID     string   `json:"uid"`
-	Name    string   `json:"name"`
-	Entity  string   `json:"entity"`
-	Min     *float64 `json:"min,omitempty"`
-	Max     *float64 `json:"max,omitempty"`
-	Options []string `json:"options,omitempty"`
-	Words   []string `json:"words,omitempty"`
+	UID     string    `json:"uid"`
+	Name    string    `json:"name"`
+	Entity  string    `json:"entity"`
+	Min     *float64  `json:"min,omitempty"`
+	Max     *float64  `json:"max,omitempty"`
+	Takes   []float64 `json:"takes,omitempty"`
+	Options []string  `json:"options,omitempty"`
+	Words   []string  `json:"words,omitempty"`
 }
 
 // Named is one thing of a discovery as the world holds it.
@@ -361,7 +365,7 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 				a["options"] = jsonOf(s.Options)
 			}
 			if s.Min != nil || s.Max != nil {
-				a["bounds"] = jsonOf(Bounds{Min: s.Min, Max: s.Max})
+				a["bounds"] = jsonOf(Bounds{Min: s.Min, Max: s.Max, Takes: s.Takes})
 			}
 			se, err := entry(classSetting, s.UID, sw.KQuantity, s.Name, e.ID, a)
 			if err != nil {
