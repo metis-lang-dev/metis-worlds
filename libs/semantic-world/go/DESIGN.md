@@ -55,6 +55,11 @@ It is held to the Python by parity (section 6) and kept for the room, grid and r
     grace period (15 s) is held, not folded in.
   - After the grace a contrary or missing reading is evidence of a spec-20 *probabilistic* surprise, and the
     reading wins.
+  - A command its provider did not take (it refused, or did not answer: the host's device call failed) is taken
+    back by a `refused` event: the variable is believed as it was before the command (the pending command keeps that
+    belief, in its snapshot and its hash), and the command ends `refused`, waiting no more. Without it the
+    prediction stood, and the next same command was "already so" (Pascal, 2026-12-12: a Tuya light the cloud
+    refused).
 - **Persons**
   - A person's word is weak evidence (reliability 0.7, `src person`, with the utterance id as `ref`).
   - The assistant's own restatement is refused: it is not evidence.
@@ -260,6 +265,7 @@ them again. `Event` is the whole input alphabet:
 - `ha_state`
 - `feed_down`
 - `command` (the host's prediction, written before the device call)
+- `refused` (the device call failed: the command taken back, the variable as before it)
 - `report`
 - `conclude`
 - `settle`

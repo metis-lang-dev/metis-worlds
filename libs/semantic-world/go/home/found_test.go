@@ -293,7 +293,7 @@ func TestADeedIsCarriedOutOnTheSubject(t *testing.T) {
 	}
 	apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Floor: "ground"}})
 	out := apply(t, h, Event{Seq: 7, At: 3, Kind: "act", Member: "home", Do: &Deed{Act: "turn_on", Kind: "light"}, Rule: "sweep"})
-	if len(out.Orders) != 1 || out.Orders[0] != (Order{ID: "ground_kitchen_ceiling_light", Handle: "ground_kitchen_ceiling_light", Entity: "light.kitchen_ceiling", Source: "ha", Kind: "light", Act: "turn_on"}) {
+	if len(out.Orders) != 1 || out.Orders[0] != (Order{ID: "ground_kitchen_ceiling_light", Handle: "ground_kitchen_ceiling_light", Entity: "light.kitchen_ceiling", Source: "ha", Kind: "light", Act: "turn_on", Var: "power"}) {
 		t.Fatalf("%+v", out.Orders)
 	}
 	if !reflect.DeepEqual(out.Left, []Left{{"ground_kitchen_counter_lamp", "already"}, {"ground_living_room_light", "unreachable"}}) {

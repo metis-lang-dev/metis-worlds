@@ -1,6 +1,7 @@
 package home
 
 import (
+	"bytes"
 	"reflect"
 	"testing"
 )
@@ -43,7 +44,13 @@ func TestASnapshotContinuesTheDay(t *testing.T) {
 func TestARestoreRefusesAnotherWorld(t *testing.T) {
 	h := dayHome(t)
 	snap, _ := h.Snapshot()
-	snap[len(snap)/2] ^= 0xff
+	// damage the world's data, not gob's description of its types (a field of a type it no longer has is
+	// skipped): a letter of a light's name
+	i := bytes.Index(snap, []byte("living room li"))
+	if i < 0 {
+		t.Fatal("CONTROL: no light's name in the snapshot")
+	}
+	snap[i+3] ^= 0x20
 	if err := dayHome(t).Restore(snap); err == nil {
 		t.Fatal("a damaged snapshot restored")
 	}

@@ -40,6 +40,7 @@ type pendSnap struct {
 	Value    string
 	Deadline float64
 	Held     string
+	Was      *sw.Var `json:",omitempty"`
 }
 
 type radarSnap struct {
@@ -56,7 +57,7 @@ func (h *Home) Snapshot() ([]byte, error) {
 		Pend: map[string]pendSnap{}, Radar: map[string]radarSnap{}, Out: map[string][2]float64{},
 		RunFrom: h.runFrom, FeedUp: h.feedUp, Last: h.last, Started: h.started, Fans: h.fans, Hash: hash}
 	for k, p := range h.pend {
-		s.Pend[k] = pendSnap{p.value, p.deadline, p.held}
+		s.Pend[k] = pendSnap{p.value, p.deadline, p.held, p.was}
 	}
 	for k, r := range h.radar {
 		s.Radar[k] = radarSnap{r.on, r.since}
@@ -187,7 +188,7 @@ func (h *Home) Restore(b []byte) error {
 	h.gen++
 	h.pend, h.radar, h.out = map[string]*pending{}, map[string]*radar{}, map[string]*[2]float64{}
 	for k, p := range s.Pend {
-		h.pend[k] = &pending{p.Value, p.Deadline, p.Held}
+		h.pend[k] = &pending{p.Value, p.Deadline, p.Held, p.Was}
 	}
 	for k, r := range s.Radar {
 		h.radar[k] = &radar{r.On, r.Since}

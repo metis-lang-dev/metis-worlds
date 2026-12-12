@@ -116,6 +116,7 @@ type Order struct {
 	Act    string `json:"act"`
 	What   string `json:"what,omitempty"`  // set: the level's, the mode's name ("value": a setting's)
 	Value  string `json:"value,omitempty"` // set: the value
+	Var    string `json:"var,omitempty"`   // the variable its command waits on ("" none): a refusal names it
 }
 
 // Left is a device of the subject a deed did not act on, and why: cannot | unreachable | already | unfit.
@@ -680,6 +681,7 @@ func (h *Home) Act(member string, d Deed, rule string, seq int64, now float64) (
 			if d.Act == "set" {
 				o.What, o.Value = variable, norm(val)
 			}
+			o.Var = variable
 			orders = append(orders, o)
 			acted, so = append(acted, id), append(so, id)
 			if variable != "" {

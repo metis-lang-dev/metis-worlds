@@ -172,6 +172,8 @@ func (h *Home) Apply(ev Event) (Out, error) {
 		if err := h.command(ev.ID, ev.Var, ev.Value, ev.Seq, ev.At); err != nil {
 			return out, err
 		}
+	case "refused": // its provider did not take the command waiting on ID's VAR
+		h.refused(ev.ID, ev.Var, ev.At)
 	case "report":
 		h.W.Lock()
 		_, err := h.W.Report(ev.Person, ev.ID, ev.Var, ev.Value, 0, ev.Ref, ev.At)
@@ -372,6 +374,9 @@ func (h *Home) hash(numbers bool) string {
 	for _, k := range allKeys(h.pend) {
 		x := h.pend[k]
 		p("P %s %s %v %s\n", k, x.value, x.deadline, x.held)
+		if x.was != nil { // what a refusal gives back
+			p("W %s %v %v %v %v %v %v %v %v %v\n", k, x.was.Values, x.was.Cat, x.was.Odds, x.was.G, x.was.Fact, x.was.Src, x.was.At, x.was.C, x.was.Unsure)
+		}
 	}
 	if numbers {
 		p("%s", h.sentText())

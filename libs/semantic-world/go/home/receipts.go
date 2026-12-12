@@ -26,6 +26,7 @@ const (
 	Confirmed = "confirmed" // a reading from after the command has its value
 	Expired   = "expired"   // none did within the grace: a surprise
 	Replaced  = "replaced"  // another command took its place: what it did is not known, and that is no surprise
+	Refused   = "refused"   // its provider did not take it: nothing happened (the variable as before it)
 )
 
 // sentCmd: a pending command's number, and when it was sent.

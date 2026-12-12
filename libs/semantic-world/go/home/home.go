@@ -115,7 +115,8 @@ type HAState struct {
 type pending struct {
 	value    string
 	deadline float64
-	held     string // the last reading while waiting ("" none)
+	held     string  // the last reading while waiting ("" none)
+	was      *sw.Var // the variable before the command: what a refusal gives back (refused)
 }
 
 type radar struct {
@@ -449,6 +450,10 @@ func (h *Home) command(id, name, value string, seq int64, now float64) error {
 	if v == nil || v.Kind != sw.VCat {
 		return fmt.Errorf("home: no device variable %s", sw.Key(id, name))
 	}
+	before := copyVar(v)
+	if pd := h.pend[sw.Key(id, name)]; pd != nil && pd.was != nil {
+		before = pd.was // a command in place of one still waiting: what came before both
+	}
 	if open(v) { // a level, a number: what it was set to, until it is read
 		value = norm(value)
 		h.setOpen(id, name, value, sw.Source{Kind: "command", Who: "metis-home"}, now)
@@ -463,7 +468,7 @@ func (h *Home) command(id, name, value string, seq int64, now float64) error {
 	if old := h.pend[k]; old != nil {
 		h.end(k, old.value, Replaced, now)
 	}
-	h.pend[k] = &pending{value: value, deadline: now + h.P.Grace}
+	h.pend[k] = &pending{value: value, deadline: now + h.P.Grace, was: before}
 	if h.Receipts && seq > 0 {
 		h.sent[k] = sentCmd{seq, now}
 	}
@@ -904,4 +909,36 @@ func (h *Home) State() State {
 	s.SunUp = w.Var("home", "sun").P("down") < 0.5
 	h.foundInto(&s)
 	return s
+}
+
+// copyVar: a variable as it is now, apart from it.
+func copyVar(v *sw.Var) *sw.Var {
+	c := *v
+	c.Values = append([]string(nil), v.Values...)
+	c.Cat = sw.Belief{}
+	for k, x := range v.Cat {
+		c.Cat[k] = x
+	}
+	return &c
+}
+
+// refused: its provider did not take the command waiting on the variable (it refused, or did not answer): nothing
+// happened, so the variable is as it was before the command, and the command ends (Refused). Nothing waits: nothing.
+func (h *Home) refused(id, name string, now float64) {
+	h.W.Lock()
+	defer h.W.Unlock()
+	k := sw.Key(id, name)
+	pd := h.pend[k]
+	v := h.W.Var(id, name)
+	if pd == nil || v == nil {
+		return
+	}
+	if pd.was != nil {
+		c := v.C
+		*v = *copyVar(pd.was)
+		v.C = c + 1 // a change of the belief, as any
+	}
+	delete(h.pend, k)
+	h.end(k, pd.value, Refused, now)
+	h.gen++
 }
