@@ -144,20 +144,23 @@ func (h *Home) find(name string, ok func(e *sw.Entry) bool) string {
 	return ""
 }
 
-// calls: every thing NAME calls that OK takes, in the home's order (its handle: that one alone).
+// calls: every thing NAME calls that OK takes: the thing whose handle it is first, then, in the home's order, every
+// other thing its words call. A handle is one of the hits, not the end of the search: a name that is one thing's
+// handle and another's words calls both, and Nina's gate asks which (Pascal, 2026-12-12: "bedroom" was one room's
+// handle and the other bedroom's name, and only the first was left out).
 func (h *Home) calls(name string, ok func(e *sw.Entry) bool) []string {
 	x := h.wired()
+	var hit []string
 	if id := x.handle[name]; id != "" && ok(h.W.Entries[id]) {
-		return []string{id}
+		hit = append(hit, id)
 	}
 	q := said(name)
 	if len(q) == 0 {
-		return nil
+		return hit
 	}
-	var hit []string
 	for _, id := range h.inOrder() {
 		e := h.W.Entries[id]
-		if !ok(e) {
+		if !ok(e) || slices.Contains(hit, id) {
 			continue
 		}
 		for _, w := range h.wordsFor(e) {

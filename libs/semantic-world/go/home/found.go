@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,9 +266,46 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 			fresh = append(fresh, id)
 		}
 		keep := e.Attrs["handle"]
+		for _, k := range joinedAttrs { // what another provider that joined this room brought to it
+			if s := e.Attrs[k+"_by"]; s != "" && s != d.Source && attrs[k] == "" {
+				attrs[k], attrs[k+"_by"] = e.Attrs[k], s
+			}
+		}
 		e.Attrs = attrs
 		e.Attrs["uid"], e.Attrs["source"], e.Attrs["handle"], e.Attrs["order"] = uid, d.Source, keep, fmt.Sprintf("%06d", n)
 		return e, nil
+	}
+	// a room is the person's, not a provider's: a room this source lists by a name another source's room already has
+	// is that room (Pascal, 2026-12-12: the recuperators' bedroom and the lights' bedroom were two rooms, and "all but
+	// the bedroom" turned the bedroom light off). It joins it: its devices are in it, and its thermometer, hygrometer
+	// or presence sensor are the room's when the room has none. What it brought before is taken back first, and given
+	// again if it still lists the room.
+	for _, e := range w.Entries {
+		if discovered(e, classRoom) && e.Attrs["source"] != d.Source {
+			for _, k := range joinedAttrs {
+				if e.Attrs[k+"_by"] == d.Source {
+					delete(e.Attrs, k)
+					delete(e.Attrs, k+"_by")
+				}
+			}
+		}
+	}
+	joins := func(name string) string {
+		q := said(name)
+		if len(q) == 0 {
+			return ""
+		}
+		var hit []string
+		for _, id := range sortedEntries(w) {
+			e := w.Entries[id]
+			if discovered(e, classRoom) && e.Attrs["source"] != d.Source && slices.Contains(wordsOf(e), q[0]) {
+				hit = append(hit, id)
+			}
+		}
+		if len(hit) == 1 {
+			return hit[0]
+		}
+		return "" // none, or several: a room of its own
 	}
 	var findings []string
 	for _, f := range d.Floors {
@@ -283,6 +321,22 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 				in = id
 			} else {
 				findings = append(findings, fmt.Sprintf("room %s names a floor %s that %s did not list", r.Name, r.Floor, d.Source))
+			}
+		}
+		if _, own := known[key(classRoom, r.UID)]; !own {
+			if id := joins(r.Name); id != "" {
+				k := key(classRoom, r.UID)
+				if seen[k] {
+					return Found{}, fmt.Errorf("home: %s names %s %q twice", d.Source, classRoom, r.UID)
+				}
+				seen[k], known[k] = true, id
+				e := w.Entries[id]
+				for k, v := range map[string]string{"radar": r.Presence, "thermo": r.Temperature, "hygro": r.Humidity} {
+					if v != "" && e.Attrs[k] == "" {
+						e.Attrs[k], e.Attrs[k+"_by"] = v, d.Source
+					}
+				}
+				continue
 			}
 		}
 		a := map[string]string{"class": classRoom, "words": jsonOf(said(append([]string{r.Name}, r.Words...)...))}
@@ -877,3 +931,7 @@ func (h *Home) foundInto(s *State) {
 		}
 	}
 }
+
+// joinedAttrs: what a provider that joins another's room may bring to it (its sensors), each with who brought it
+// (KEY_by), so the room's own provider keeps it when it lists the room again.
+var joinedAttrs = []string{"radar", "thermo", "hygro"}
