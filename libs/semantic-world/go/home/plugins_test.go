@@ -110,6 +110,24 @@ func TestAPluginsStateIsInHerWorldAndPutsOnlyItsDevicesDown(t *testing.T) {
 	if s := h.State(); !s.Lights["l3"].OK {
 		t.Fatalf("signed in again: lab light %+v", s.Lights["l3"])
 	}
+	// never set up (no account given yet) is a state of its own: its devices are away as for a lapsed sign-in, and
+	// its words say so without a fault
+	apply(Event{Kind: "plugin", ID: "tuya", Var: "link", Value: "unset", Ref: "no account yet; add one on Settings, Tuya"})
+	apply(Event{Kind: "settle"})
+	if s := h.State(); s.Lights["l3"].OK || !s.Units["u2"].OK {
+		t.Fatalf("Tuya unset: lab light %+v (want not ok), lab unit %+v (want ok)", s.Lights["l3"], s.Units["u2"])
+	}
+	if l := line(h, at, "plugin_tuya.link"); !strings.Contains(l, "not set up yet") || strings.Contains(l, "signed in") {
+		t.Fatalf("the unset plugin's line: %q", l)
+	}
+	if w([]string{"tuya", "unset"}, nil) != 1 || w([]string{"tuya", "unsigned"}, nil) != 0 {
+		t.Fatalf("port plugin(tuya, ·): unset %v, unsigned %v", w([]string{"tuya", "unset"}, nil), w([]string{"tuya", "unsigned"}, nil))
+	}
+	apply(Event{Kind: "plugin", ID: "tuya", Var: "link", Value: "well"})
+	read()
+	if s := h.State(); !s.Lights["l3"].OK {
+		t.Fatalf("set up: lab light %+v", s.Lights["l3"])
+	}
 	if _, _, down := h.Unwell("l3"); down || h.B.Weight("reachable")([]string{"l3"}, nil) == 0 {
 		t.Fatal("signed in again: still unwell, or not reachable")
 	}

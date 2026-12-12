@@ -35,7 +35,7 @@ import (
 //	strain     ID Value Ref              Strain (the assistant's own service, ID, is VALUE: well | busy |
 //	                                     tired | offline; an API error's kind, Ref its gist)
 //	plugin     ID Var Value Ref          Plugin (plugin ID's module is running | starting | failed | stopped, the
-//	                                     host's word; its link is well | unsigned | unreachable | refused, its own
+//	                                     host's word; its link is well | unset | unsigned | unreachable | refused, its own
 //	                                     self-check's; REF the words that said so: plugins.go)
 //	settle                    Settle, then every member's beat: Wake and Lines, in sorted order
 //	item       Item           Taste.Register (an item a domain offers, with its tags; again: more tags)

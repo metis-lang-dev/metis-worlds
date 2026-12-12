@@ -16,9 +16,11 @@ import (
 // director, everybody knows the state of the plugin"):
 //
 //	module  running | starting | failed | stopped           the host's word (its supervisor): its code runs or not
-//	link    well | unsigned | unreachable | refused         the plugin's own self-check, else the host's inference:
-//	                                                         its account and service work, it needs a sign-in, its
-//	                                                         service cannot be reached, its service refuses it
+//	link    well | unset | unsigned | unreachable | refused the plugin's own self-check, else the host's inference:
+//	                                                         its account and service work, it was never set up
+//	                                                         (no account or key given yet: no fault, nothing lapsed),
+//	                                                         it needs a sign-in again, its service cannot be
+//	                                                         reached, its service refuses it
 //
 // REF is the words that said so (the plugin's own: what failed, and what fixes it), kept as given and said in its
 // line. A plugin's state does not forget back to well: a lapsed sign-in stays lapsed until a word says otherwise.
@@ -29,7 +31,7 @@ import (
 // when Home Assistant was the one feed: no fresh reading can come, their beliefs relax, and their lines say whose
 // they are and why. Another provider's devices are untouched.
 //
-// The port plugin(P, K): P's probability of K in {starting, failed, stopped, unsigned, unreachable, refused}; a
+// The port plugin(P, K): P's probability of K in {starting, failed, stopped, unset, unsigned, unreachable, refused}; a
 // running, well plugin has no atom. A world with no plugin events has no plugin entry (the same hash as before).
 
 // PluginPrefix makes a plugin's entry ID: plugin_<name>.
@@ -38,19 +40,19 @@ const PluginPrefix = "plugin_"
 // Modules and Links are a plugin's states.
 var (
 	Modules = []string{"running", "starting", "failed", "stopped"}
-	Links   = []string{"well", "unsigned", "unreachable", "refused"}
+	Links   = []string{"well", "unset", "unsigned", "unreachable", "refused"}
 )
 
 var pluginWords = map[string]map[string]string{
 	"module": {"running": "running", "starting": "starting", "failed": "failed: it does not run", "stopped": "stopped"},
-	"link": {"well": "works", "unsigned": "not signed in: it needs a sign-in", "unreachable": "cannot be reached",
-		"refused": "refuses it"},
+	"link": {"well": "works", "unset": "not set up yet", "unsigned": "not signed in: it needs a sign-in",
+		"unreachable": "cannot be reached", "refused": "refuses it"},
 }
 
 // pluginDown are the values of each variable that put its devices' feed down.
 var pluginDown = map[string]map[string]bool{
 	"module": {"starting": true, "failed": true, "stopped": true},
-	"link":   {"unsigned": true, "unreachable": true, "refused": true},
+	"link":   {"unset": true, "unsigned": true, "unreachable": true, "refused": true},
 }
 
 type pluginErr struct{ name, variable, value string }
@@ -240,7 +242,7 @@ func (h *Home) pluginPort() {
 			if e.Attrs["class"] != "plugin" {
 				continue
 			}
-			for _, k := range []string{"starting", "failed", "stopped", "unsigned", "unreachable", "refused"} {
+			for _, k := range []string{"starting", "failed", "stopped", "unset", "unsigned", "unreachable", "refused"} {
 				out = append(out, []string{e.Attrs["plugin"], k})
 			}
 		}
