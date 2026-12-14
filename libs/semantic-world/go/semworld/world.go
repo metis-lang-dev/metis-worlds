@@ -121,6 +121,9 @@ type World struct {
 	Sched     *Schedule         `json:"sched"`   // what is due when (schedule.go)
 	Watches   *Watches          `json:"watches"` // what changed (watch.go)
 	listeners []func(key string, v *Var)
+	// outs: a continuous variable's last reading refused as an outlier, while none has been taken since
+	// (ObserveGauss); the filter's passing memory, not the world's state: neither in a snapshot nor in its hash
+	outs map[string]float64
 }
 
 // New is an empty world.
@@ -256,11 +259,27 @@ func (w *World) ObserveOdds(id, name string, delta float64, src Source, now floa
 }
 
 // ObserveGauss folds a continuous reading Z (noise variance R, outlier GATE in sd) in. → accepted.
+//
+// A second outlier in a row that agrees with the first (on its side of the belief, within GATE of the sensor's noise
+// of it) is no spike: the room itself moved (a window opened, a shower, airing that dried it faster than the belief
+// follows), and the belief starts again there, as vague as one the gate no longer judges, so the next readings weigh.
+// Without that a sensor that reports only on change and has moved is refused until the belief has grown vague (a
+// humidity's: some 25 minutes): nina-live's harness, 2026-12-15, a kitchen drying from 78 % to 58 % held at 71 %.
 func (w *World) ObserveGauss(id, name string, z, r, gate float64, src Source, now float64) bool {
 	v := w.mustVar(id, name)
+	k := Key(id, name)
 	if !v.G.Observe(z, r, gate) {
-		return false
+		out, ok := w.outs[k]
+		if !ok || (out-v.G.Mean)*(z-v.G.Mean) <= 0 || math.Abs(z-out) > gate*math.Sqrt(2*r) {
+			if w.outs == nil {
+				w.outs = map[string]float64{}
+			}
+			w.outs[k] = z
+			return false
+		}
+		v.G = Gauss{Mean: z, Var: 4 * r, Known: true}
 	}
+	delete(w.outs, k)
 	v.At, v.Src, v.Unsure = now, src, false
 	w.changed(id, name, v)
 	return true

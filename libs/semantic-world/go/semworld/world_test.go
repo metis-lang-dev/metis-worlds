@@ -1,6 +1,7 @@
 package semworld
 
 import (
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -161,5 +162,45 @@ func TestGaussGate(t *testing.T) {
 	g.Predict(36000, 0.0005) // ten hours unheard: vague enough to take it
 	if !g.Observe(30, 0.09, 4) {
 		t.Fatal("a vague belief takes any reading")
+	}
+}
+
+// A room that moved is no spike (nina-live's harness, 2026-12-15: the kitchen dried from 78 % to 58 % as airing ran,
+// its sensor reporting 2 points every 5 s; her world followed to 71 % and refused every reading after, so she held the
+// kitchen humid while it read 58 % for good, and would have judged that airing did nothing). Two refused readings in a
+// row that agree are the room itself: the belief starts again at the second. One reading far off is still refused.
+func TestARoomThatMovedIsTaken(t *testing.T) {
+	w := New()
+	w.Add(&Entry{ID: "r2", Kind: KPlace, Name: "kitchen"})
+	w.Declare("r2", "humidity", VGauss, nil, nil)
+	src := Source{Kind: "sensor", Who: "sensor.kitchen_humidity"}
+	for range 10 {
+		w.ObserveGauss("r2", "humidity", 78, 4, 4, src, 0)
+	}
+	refused := 0
+	for _, z := range []float64{76, 74, 72, 70, 68, 66, 64, 62, 60, 58} {
+		if !w.ObserveGauss("r2", "humidity", z, 4, 4, src, 0) {
+			refused++
+		}
+	}
+	// taken: one reading refused at most (the first of the move), and the belief within the sensor's two sd of the room
+	// (the rest is the filter's smoothing, its RhQ: no gate's)
+	if g := w.Var("r2", "humidity").G; refused > 1 || math.Abs(g.Mean-58) > 4 {
+		t.Fatalf("the room reads 58 %% and is believed %.1f (%d readings refused)", g.Mean, refused)
+	}
+	// CONTROL: one reading far off between steady ones is a spike, refused, and the belief stays
+	w.Declare("r2", "temperature", VGauss, nil, nil)
+	for range 10 {
+		w.ObserveGauss("r2", "temperature", 21, 0.09, 4, src, 0)
+	}
+	if w.ObserveGauss("r2", "temperature", 35, 0.09, 4, src, 0) || !w.ObserveGauss("r2", "temperature", 21.1, 0.09, 4, src, 0) {
+		t.Fatal("a spike was taken, or the steady reading after it refused")
+	}
+	// two far readings that disagree (one above, one below) are two spikes, not a move
+	if w.ObserveGauss("r2", "temperature", 35, 0.09, 4, src, 0) || w.ObserveGauss("r2", "temperature", 8, 0.09, 4, src, 0) {
+		t.Fatal("two disagreeing outliers were taken")
+	}
+	if g := w.Var("r2", "temperature").G; math.Abs(g.Mean-21) > 0.2 {
+		t.Fatalf("spikes moved the belief: %.2f", g.Mean)
 	}
 }
