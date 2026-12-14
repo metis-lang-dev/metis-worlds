@@ -2,6 +2,7 @@ package semworld
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"sync"
@@ -122,7 +123,8 @@ type World struct {
 	Watches   *Watches          `json:"watches"` // what changed (watch.go)
 	listeners []func(key string, v *Var)
 	// outs: a continuous variable's last reading refused as an outlier, while none has been taken since
-	// (ObserveGauss); the filter's passing memory, not the world's state: neither in a snapshot nor in its hash
+	// (ObserveGauss): kept apart from its Var (whose fields every snapshot and hash spell out); a home's snapshot
+	// and hash carry it only while there is one (Pending, SetPending)
 	outs map[string]float64
 }
 
@@ -284,6 +286,12 @@ func (w *World) ObserveGauss(id, name string, z, r, gate float64, src Source, no
 	w.changed(id, name, v)
 	return true
 }
+
+// Pending is each continuous variable's refused reading that waits for a second (ObserveGauss), by its key.
+func (w *World) Pending() map[string]float64 { return maps.Clone(w.outs) }
+
+// SetPending puts them back (a restored snapshot's).
+func (w *World) SetPending(p map[string]float64) { w.outs = maps.Clone(p) }
 
 // Relax lets an unheard categorical forget toward its uniform prior (half-life HALF s) over DT.
 func (w *World) Relax(id, name string, dt, half float64) {

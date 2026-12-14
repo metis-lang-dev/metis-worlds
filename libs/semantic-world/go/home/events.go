@@ -396,6 +396,10 @@ func (h *Home) hash(numbers bool) string {
 	if len(h.happened) > 0 { // likewise: what was seen happen and is not said yet (a settle says it)
 		p("H %v\n", h.happened)
 	}
+	waiting := w.Pending() // likewise: a refused reading waiting for a second that agrees (semworld ObserveGauss)
+	for _, k := range allKeys(waiting) {
+		p("G %s %v\n", k, waiting[k])
+	}
 	return hex.EncodeToString(d.Sum(nil)[:12])
 }
 

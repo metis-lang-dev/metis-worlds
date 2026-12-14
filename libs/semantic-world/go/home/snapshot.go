@@ -79,8 +79,10 @@ func (h *Home) Snapshot() ([]byte, error) {
 			return nil, err
 		}
 	}
-	if h.focus != nil || len(h.happened) > 0 { // likewise a further value, only when there is a subject (an empty
-		f := Subject{} //                         one, with no member, when there is none and something follows)
+	// a refused reading waiting for a second that agrees (semworld ObserveGauss): the last further value, below
+	waiting := h.W.Pending()
+	if h.focus != nil || len(h.happened) > 0 || len(waiting) > 0 { // likewise a further value, only when there is a
+		f := Subject{} // subject (an empty one, with no member, when there is none and something follows)
 		if h.focus != nil {
 			f = *h.focus
 		}
@@ -88,8 +90,13 @@ func (h *Home) Snapshot() ([]byte, error) {
 			return nil, err
 		}
 	}
-	if len(h.happened) > 0 { // what was seen happen and is not said yet: a settle says it
-		if err := e.Encode(h.happened); err != nil {
+	if len(h.happened) > 0 || len(waiting) > 0 { // what was seen happen and is not said yet: a settle says it
+		if err := e.Encode(append([]Occurrence{}, h.happened...)); err != nil {
+			return nil, err
+		}
+	}
+	if len(waiting) > 0 { // last, and only while there is one: a snapshot without one is as it was
+		if err := e.Encode(waiting); err != nil {
 			return nil, err
 		}
 	}
@@ -121,6 +128,10 @@ func (h *Home) Restore(b []byte) error {
 	}
 	var happened []Occurrence
 	if err := dec.Decode(&happened); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	var waiting map[string]float64
+	if err := dec.Decode(&waiting); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
 	// gob drops empty maps: a writer must find them made
@@ -178,6 +189,8 @@ func (h *Home) Restore(b []byte) error {
 	h.W.Lock()
 	oldE, oldW, oldS, oldN, oldT, oldQ, oldX := h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched, h.W.Watches
 	h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched, h.W.Watches = s.Entries, d, s.Surprises, s.Now, t, q, watchesOf(s.Watches)
+	oldPending := h.W.Pending()
+	h.W.SetPending(waiting)
 	h.W.Unlock()
 	oldB := h.B.Snap()
 	h.B.SetSnap(s.Board)
@@ -207,6 +220,7 @@ func (h *Home) Restore(b []byte) error {
 	if got := h.hash(false); got != s.Hash {
 		h.W.Lock()
 		h.W.Entries, h.W.Where, h.W.Surprises, h.W.Now, h.W.Taste, h.W.Sched, h.W.Watches = oldE, oldW, oldS, oldN, oldT, oldQ, oldX
+		h.W.SetPending(oldPending)
 		h.W.Unlock()
 		h.B.SetSnap(oldB)
 		h.pend, h.radar, h.out, h.runFrom, h.fans = oldP, oldR, oldO, oldRF, oldF
