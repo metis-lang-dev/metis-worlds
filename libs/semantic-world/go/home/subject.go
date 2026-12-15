@@ -149,9 +149,34 @@ func (h *Home) find(name string, ok func(e *sw.Entry) bool) string {
 // handle and another's words calls both, and Nina's gate asks which (Pascal, 2026-12-12: "bedroom" was one room's
 // handle and the other bedroom's name, and only the first was left out).
 func (h *Home) calls(name string, ok func(e *sw.Entry) bool) []string {
+	hit, _ := h.callsAll(name, ok)
+	return hit
+}
+
+// callsAll: calls, and whether every hit is meant. A leading article is no part of a name ("the kitchen" is the
+// kitchen) unless something is called by it. A kind's plural after a room's words calls every thing of the kind in
+// the room, all of them meant ("the kitchen lights" is both kitchen lights, "the living room lights" its one light):
+// several things one plural calls are not ambiguous (adhoc-to-rules H3).
+func (h *Home) callsAll(name string, ok func(e *sw.Entry) bool) ([]string, bool) {
+	if hit := h.callsBy(name, ok, true, h.wordsFor); len(hit) > 0 {
+		return hit, false
+	}
+	bare := name
+	if b, cut := withoutArticle(name); cut {
+		bare = b
+		if hit := h.callsBy(b, ok, true, h.wordsFor); len(hit) > 0 {
+			return hit, false
+		}
+	}
+	hit := h.callsBy(bare, ok, false, h.pluralsFor)
+	return hit, len(hit) > 0
+}
+
+// callsBy: the things NAME calls by words (and by handle, when handles): calls' search.
+func (h *Home) callsBy(name string, ok func(e *sw.Entry) bool, handles bool, words func(e *sw.Entry) []string) []string {
 	x := h.wired()
 	var hit []string
-	if id := x.handle[name]; id != "" && ok(h.W.Entries[id]) {
+	if id := x.handle[name]; handles && id != "" && ok(h.W.Entries[id]) {
 		hit = append(hit, id)
 	}
 	q := said(name)
@@ -163,7 +188,7 @@ func (h *Home) calls(name string, ok func(e *sw.Entry) bool) []string {
 		if !ok(e) || slices.Contains(hit, id) {
 			continue
 		}
-		for _, w := range h.wordsFor(e) {
+		for _, w := range words(e) {
 			if w == q[0] {
 				hit = append(hit, id)
 				break
@@ -173,12 +198,27 @@ func (h *Home) calls(name string, ok func(e *sw.Entry) bool) []string {
 	return hit
 }
 
-// excepted: what NAME calls as a selection's exception, a room or a device: a room and things in it called by one
-// name are the room (a room's only switch is called by the room's name too: "all but the kitchen" is the kitchen).
-func (h *Home) excepted(name string) []string {
-	hit := h.calls(name, func(e *sw.Entry) bool { return isDevice(e) || discovered(e, classRoom) })
-	if len(hit) < 2 {
-		return hit
+// withoutArticle: NAME without a leading "the", "a" or "an" (said's words), and whether it had one.
+func withoutArticle(name string) (string, bool) {
+	q := said(name)
+	if len(q) == 0 {
+		return name, false
+	}
+	for _, a := range []string{"the ", "a ", "an "} {
+		if rest, cut := strings.CutPrefix(q[0], a); cut && rest != "" {
+			return rest, true
+		}
+	}
+	return name, false
+}
+
+// excepted: what NAME calls as a selection's exception, a room or a device, and whether all of them are meant (a
+// kind's plural): a room and things in it called by one name are the room (a room's only switch is called by the
+// room's name too: "all but the kitchen" is the kitchen).
+func (h *Home) excepted(name string) ([]string, bool) {
+	hit, all := h.callsAll(name, func(e *sw.Entry) bool { return isDevice(e) || discovered(e, classRoom) })
+	if all || len(hit) < 2 {
+		return hit, all
 	}
 	room := map[string]bool{}
 	for _, id := range hit {
@@ -186,18 +226,53 @@ func (h *Home) excepted(name string) []string {
 			room[id] = true
 		}
 	}
-	return slices.DeleteFunc(hit, func(id string) bool { return room[h.W.Entries[id].In] })
+	return slices.DeleteFunc(hit, func(id string) bool { return room[h.W.Entries[id].In] }), false
 }
 
 // Called: the handles of every room and device NAME calls as a selection's exception: one, the thing it names;
-// none, nothing here is called so; more, it is ambiguous, and the selection leaves none of them out. For a question
-// before a selection is acted on (Nina's gate: "all but the shared lamp" asks which).
+// none, nothing here is called so; more, it is ambiguous, and the selection leaves none of them out, unless one
+// plural word calls them all (Calls says so). For a question before a selection is acted on (Nina's gate: "all but
+// the shared lamp" asks which).
 func (h *Home) Called(name string) []string {
+	out, _ := h.Calls(name)
+	return out
+}
+
+// Calls is Called, and whether every handle is meant: a kind's plural ("the kitchen lights"), which a selection's
+// exception leaves out all of, and which is no question.
+func (h *Home) Calls(name string) ([]string, bool) {
 	h.W.Lock()
 	defer h.W.Unlock()
+	hit, all := h.excepted(name)
 	var out []string
-	for _, id := range h.excepted(name) {
+	for _, id := range hit {
 		out = append(out, h.W.Entries[id].Attrs["handle"])
+	}
+	return out, all
+}
+
+// pluralOf: a kind's word as several of it are called: lights, switches, batteries.
+func pluralOf(w string) string {
+	switch {
+	case strings.HasSuffix(w, "s"), strings.HasSuffix(w, "sh"), strings.HasSuffix(w, "ch"), strings.HasSuffix(w, "x"):
+		return w + "es"
+	case len(w) > 1 && strings.HasSuffix(w, "y") && !strings.ContainsRune("aeiou", rune(w[len(w)-2])):
+		return w[:len(w)-1] + "ies"
+	}
+	return w + "s"
+}
+
+// pluralsFor: what every thing of a device's kind in its room is called by together: the room's words and the
+// kind's plural ("kitchen lights").
+func (h *Home) pluralsFor(e *sw.Entry) []string {
+	p := h.W.Entries[e.In]
+	if !isDevice(e) || !discovered(p, classRoom) {
+		return nil
+	}
+	kind := pluralOf(strings.ReplaceAll(e.Attrs["class"], "_", " "))
+	var out []string
+	for _, r := range h.wordsFor(p) {
+		out = append(out, r+" "+kind)
 	}
 	return out
 }
@@ -286,8 +361,10 @@ func (h *Home) resolve(s Selection) Framed {
 	}
 	except := map[string]bool{}
 	for _, x := range s.Except {
-		if hit := h.excepted(x); len(hit) == 1 {
-			except[hit[0]] = true
+		if hit, all := h.excepted(x); len(hit) == 1 || all { // one thing, or all a plural calls
+			for _, id := range hit {
+				except[id] = true
+			}
 		}
 	}
 	for _, id := range h.inOrder() {
