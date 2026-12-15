@@ -91,13 +91,16 @@ type Options struct {
 // DDevice is a device: in its provider's room ROOM (its uid), or in the room called ROOMNAME (a provider with no
 // rooms of its own: the room the person gave it), or in none.
 type DDevice struct {
-	UID      string   `json:"uid"`
-	Name     string   `json:"name"`
-	Room     string   `json:"room,omitempty"`
-	RoomName string   `json:"room_name,omitempty"`
-	Kind     string   `json:"kind"`
-	Entity   string   `json:"entity"`
-	Can      []string `json:"can,omitempty"`
+	UID      string `json:"uid"`
+	Name     string `json:"name"`
+	Room     string `json:"room,omitempty"`
+	RoomName string `json:"room_name,omitempty"`
+	Kind     string `json:"kind"`
+	Entity   string `json:"entity"`
+	// Class: the provider's own device class for it (Home Assistant's device_class: blind, dehumidifier, outlet), ""
+	// none: with its entity's domain, the label its kind is known by in her ontology (ontology/port/ha.llp known_as)
+	Class string   `json:"device_class,omitempty"`
+	Can   []string `json:"can,omitempty"`
 	// Read: how its state is read: variable (power, motion, playback) → the provider's state → the value ("*": any
 	// other state; a state with no value says nothing of the variable).
 	Read     map[string]map[string]string `json:"read,omitempty"`
@@ -431,6 +434,9 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 			"levels": jsonOf(dev.Levels), "modes": jsonOf(dev.Modes), "words": jsonOf(said(append([]string{dev.Name}, dev.Words...)...))})
 		if err != nil {
 			return Found{}, err
+		}
+		if dev.Class != "" { // only when its provider says one: a home found before keeps its hash
+			e.Attrs["device_class"] = dev.Class
 		}
 		h.declare(e, dev)
 		for _, s := range dev.Settings {

@@ -686,3 +686,31 @@ func TestSomeoneElsesChangeIsAnOccurrence(t *testing.T) {
 	fm.take(apply(t, h, Event{At: 52, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_living_room_speaker"}}).Lines["home"])
 	fm.has(t, "scope(yes, device)", "is(all, playing, player)")
 }
+
+// A selection resolved names its devices with their entities and their provider's device classes (her host declares
+// each one's kind by them), and sets no member's focus. Two unrelated kinds in one room: the kitchen's lights and its
+// dehumidifier. CONTROLS: what the selection leaves out (a kind, an exception) is not named; a device with no device
+// class has none.
+func TestASelectionIsResolvedWithEachDevicesClass(t *testing.T) {
+	h := found(t)
+	d := house()
+	d.Devices = append(d.Devices, DDevice{UID: "d10", Name: "Dryer", Room: "a1", Kind: "dehumidifier",
+		Entity: "humidifier.kitchen_dryer", Class: "dehumidifier", Can: []string{"power"},
+		Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}})
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(d)})
+	got := h.Resolve(Selection{Room: "kitchen"})
+	want := []Selected{{"ground_kitchen_ceiling_light", "light.kitchen_ceiling", ""}, {"ground_kitchen_counter_lamp", "light.counter", ""},
+		{"ground_kitchen_switch", "switch.kitchen", ""}, {"ground_kitchen_dryer", "humidifier.kitchen_dryer", "dehumidifier"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("kitchen: %+v", got)
+	}
+	if h.focus != nil {
+		t.Errorf("CONTROL: resolving set a focus: %+v", h.focus)
+	}
+	if got := h.Resolve(Selection{Room: "kitchen", Kind: "dehumidifier"}); len(got) != 1 || got[0].DeviceClass != "dehumidifier" {
+		t.Errorf("CONTROL: the kitchen's dehumidifiers: %+v", got)
+	}
+	if got := h.Resolve(Selection{Room: "kitchen", Except: []string{"dryer"}}); len(got) != 3 {
+		t.Errorf("CONTROL: all but the dryer: %+v", got)
+	}
+}
