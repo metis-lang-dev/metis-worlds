@@ -314,6 +314,7 @@ func (h *Home) wordsFor(e *sw.Entry) []string {
 // Selected is one device a selection names: its handle, its provider's entity and that provider's device class.
 type Selected struct {
 	Handle, Entity, DeviceClass string
+	Kind                        string // the world's class of device (light, tv, unit; a discovered one's kind)
 }
 
 // Resolve: the devices a selection names, in the home's order, as the member's focus on it would hold them; no member's
@@ -324,8 +325,7 @@ func (h *Home) Resolve(s Selection) []Selected {
 	f := h.resolve(s)
 	out := make([]Selected, 0, len(f.ids))
 	for _, id := range f.ids {
-		a := h.W.Entries[id].Attrs
-		out = append(out, Selected{Handle: a["handle"], Entity: a["entity"], DeviceClass: a["device_class"]})
+		out = append(out, selectedOf(h.W.Entries[id]))
 	}
 	return out
 }
