@@ -134,6 +134,7 @@ func (h *Home) worldWatches(id string) {
 			if c.variable == "humidity" {
 				reads = e.Attrs["hygro"] != ""
 			}
+			reads = reads || h.wired().reads[sw.Key(id, c.variable)] // a device's measure of it (wiring: measured)
 			set(what, reads, sw.Watch{Subject: "the " + e.Name + "'s " + c.variable, Key: sw.Key(id, c.variable),
 				Thresh: c.side, Level: level, Margin: margin, To: "in"})
 		}

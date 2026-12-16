@@ -111,6 +111,11 @@ type DDevice struct {
 	Modes    map[string]Options           `json:"modes,omitempty"`
 	Words    []string                     `json:"words,omitempty"`
 	Settings []DSetting                   `json:"settings,omitempty"`
+	// Measures: what it measures of the room it is in, as its provider's model says (Home Assistant's current_* of a
+	// climate or a humidifier): a room variable (temperature, humidity) → the state attribute it is read from. Its
+	// setting of the same quantity is a level, never this. The room reads it where it has no sensor of its own
+	// (wired: measured).
+	Measures map[string]string `json:"measures,omitempty"`
 }
 
 // DSetting is one adjustable value of a device: a number within bounds, or one of options.
@@ -150,6 +155,12 @@ type wiring struct {
 	entity map[string]string    // a device's or a setting's entity → id
 	radar  map[string]string    // a room's presence entity → id
 	air    map[string][2]string // a room's thermometer or hygrometer → id, variable
+	// measured: a device's entity → what it measures of its room, read as the room's own reading: room, variable,
+	// the state attribute. THE RULE: a room's own sensor of a variable (its provider's thermometer or hygrometer,
+	// thermo, hygro) wins; a device's measure is read only where the room has none, and of several devices in it,
+	// the first by id.
+	measured map[string][][3]string
+	reads    map[string]bool // a room's variable read by a device's measure (sw.Key)
 }
 
 const (
@@ -163,7 +174,8 @@ func (h *Home) wired() *wiring {
 	if h.wire != nil {
 		return h.wire
 	}
-	x := &wiring{handle: map[string]string{}, entity: map[string]string{}, radar: map[string]string{}, air: map[string][2]string{}}
+	x := &wiring{handle: map[string]string{}, entity: map[string]string{}, radar: map[string]string{}, air: map[string][2]string{},
+		measured: map[string][][3]string{}, reads: map[string]bool{}}
 	for id, e := range h.W.Entries {
 		if e.Attrs["uid"] == "" {
 			continue
@@ -186,6 +198,24 @@ func (h *Home) wired() *wiring {
 				x.entity[en] = id
 			}
 			h.prov[id] = e.Attrs["source"]
+		}
+	}
+	own := map[string]string{"temperature": "thermo", "humidity": "hygro"}
+	for _, id := range sortedEntries(h.W) {
+		e := h.W.Entries[id]
+		if e.Attrs["uid"] == "" || e.Attrs["measures"] == "" || e.Attrs["entity"] == "" {
+			continue
+		}
+		room := h.W.Entries[e.In]
+		var m map[string]string
+		json.Unmarshal([]byte(e.Attrs["measures"]), &m)
+		for _, name := range allKeys(m) {
+			k := sw.Key(e.In, name)
+			if !discovered(room, classRoom) || own[name] == "" || room.Attrs[own[name]] != "" || x.reads[k] || h.W.Var(e.In, name) == nil {
+				continue
+			}
+			x.measured[e.Attrs["entity"]] = append(x.measured[e.Attrs["entity"]], [3]string{e.In, name, m[name]})
+			x.reads[k] = true
 		}
 	}
 	h.wire = x
@@ -447,6 +477,9 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 		}
 		if dev.Class != "" { // only when its provider says one: a home found before keeps its hash
 			e.Attrs["device_class"] = dev.Class
+		}
+		if len(dev.Measures) > 0 { // so too
+			e.Attrs["measures"] = jsonOf(dev.Measures)
 		}
 		h.declare(e, dev)
 		for _, s := range dev.Settings {
@@ -855,6 +888,15 @@ func (h *Home) foundIngest(st *HAState, now float64) bool {
 	if id := x.radar[st.EntityID]; id != "" {
 		h.radarReading(id, st, now)
 		return true
+	}
+	for _, m := range x.measured[st.EntityID] { // a device's measure of its room: the room's reading (then its own state)
+		c := *st
+		c.State = text(st, m[2])
+		r := h.P.TempR
+		if m[1] == "humidity" {
+			r = h.P.RhR
+		}
+		h.gauss(m[0], m[1], &c, r, now)
 	}
 	if a, ok := x.air[st.EntityID]; ok {
 		r := h.P.TempR

@@ -797,3 +797,46 @@ func TestADevicesLevelIsItsSetting(t *testing.T) {
 		t.Errorf("CONTROL: the bedroom's thermometer: %+v (known %v), want 17, not the thermostat's 28", v, known)
 	}
 }
+
+// A DEVICE'S MEASURE OF ITS ROOM IS THE ROOM'S READING WHERE IT HAS NO SENSOR OF ITS OWN (the Fire, 2026-12-16: the
+// living room had a thermostat and no thermometer; comfort said "no thermometer", and her task went to the setting).
+// A thermostat that measures its room (Home Assistant's current_temperature, declared by its provider as Measures)
+// gives the room its temperature, and comfort knows whether it is cold there. Its setting stays its setting: the
+// room is 18, not the 28 it is set to. CONTROL: the bedroom has a thermometer of its own, and it wins: the bedroom's
+// thermostat measuring 23 leaves it at the thermometer's 17. And a room with neither stays unread.
+func TestADevicesMeasureIsItsRoomsReadingWhereItHasNoSensor(t *testing.T) {
+	h := found(t)
+	d := house()
+	for i, dev := range d.Devices {
+		if dev.Entity == "climate.bedroom" {
+			d.Devices[i].Measures = map[string]string{"temperature": "current_temperature"}
+		}
+	}
+	d.Devices = append(d.Devices, DDevice{UID: "d20", Name: "Heating", Room: "a2", Kind: "climate", Entity: "climate.living",
+		Can: []string{"power", "level"}, Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}},
+		Levels:   map[string]Bounds{"temperature": {Min: fp(7), Max: fp(30), From: "temperature"}},
+		Measures: map[string]string{"temperature": "current_temperature"}})
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: &d})
+	if _, known := h.gaussKnown("ground_kitchen", "temperature"); known {
+		t.Fatal("CONTROL: a room with no thermometer and no thermostat has a temperature before any reading")
+	}
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("climate.living", "heat", "temperature", 28.0, "current_temperature", 18.0))})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("climate.bedroom", "heat", "temperature", 21.5, "current_temperature", 23.0))})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "17.0"))})
+	v, known := h.gaussKnown("ground_living_room", "temperature")
+	if !known || math.Abs(v.G.Mean-18) > 0.5 {
+		t.Fatalf("the living room by its thermostat's measure: %+v (known %v), want 18", v, known)
+	}
+	if _, ok := h.climate("ground_living_room", "cold"); !ok {
+		t.Error("comfort cannot tell whether the living room is cold")
+	}
+	if l := line(h, 3, "ground_living_room_heating.temperature"); !strings.HasPrefix(l, "Heating temperature setting: 28") {
+		t.Errorf("the thermostat's setting: %q", l)
+	}
+	if v, _ := h.gaussKnown("upper_bedroom", "temperature"); v == nil || math.Abs(v.G.Mean-17) > 0.5 {
+		t.Errorf("CONTROL: the bedroom's own thermometer: %+v, want 17, not its thermostat's 23", v)
+	}
+	if _, known := h.gaussKnown("ground_kitchen", "temperature"); known {
+		t.Error("CONTROL: the kitchen, with neither, has a temperature")
+	}
+}
