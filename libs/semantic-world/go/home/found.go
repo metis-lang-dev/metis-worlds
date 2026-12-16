@@ -192,6 +192,21 @@ func (h *Home) wired() *wiring {
 	return x
 }
 
+// roomVars: a room's own variables, however it came (a provider's room, a room by a device's room_name, a room another
+// provider's joins): its presence, temperature and humidity. A thermometer wired to a room that had no temperature was
+// a panic at its first reading: a room made by name had presence only, and the room that joined it brought its
+// thermometer (Pascal, 2026-12-16: "semworld: no variable bedroom.temperature" at every start).
+func roomVars(w *sw.World, e *sw.Entry) {
+	for _, v := range []struct {
+		n string
+		k sw.VKind
+	}{{"presence", sw.VOdds}, {"temperature", sw.VGauss}, {"humidity", sw.VGauss}} {
+		if e.Vars[v.n] == nil {
+			w.Declare(e.ID, v.n, v.k, nil, nil)
+		}
+	}
+}
+
 // discovered: is this entry a thing of a discovery (of CLASS, or of any when "")?
 func discovered(e *sw.Entry, class string) bool {
 	return e != nil && e.Attrs["uid"] != "" && (class == "" || e.Attrs["class"] == class)
@@ -349,6 +364,7 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 						e.Attrs[k], e.Attrs[k+"_by"] = v, d.Source
 					}
 				}
+				roomVars(w, e) // what joins it is read there: the room it joins has the climate it reads (Pascal, 2026-12-16)
 				continue
 			}
 		}
@@ -366,14 +382,7 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 		if err != nil {
 			return Found{}, err
 		}
-		for _, v := range []struct {
-			n string
-			k sw.VKind
-		}{{"presence", sw.VOdds}, {"temperature", sw.VGauss}, {"humidity", sw.VGauss}} {
-			if e.Vars[v.n] == nil {
-				w.Declare(e.ID, v.n, v.k, nil, nil)
-			}
-		}
+		roomVars(w, e)
 	}
 	// a room by its name, for a provider with no rooms of its own: the one room called so, of any source
 	byName := func(name string) (string, bool) {
@@ -421,9 +430,7 @@ func (h *Home) Discover(d Discovered, now float64) (Found, error) {
 				if err != nil {
 					return Found{}, err
 				}
-				if e.Vars["presence"] == nil {
-					w.Declare(e.ID, "presence", sw.VOdds, nil, nil)
-				}
+				roomVars(w, e)
 				in = e.ID
 			}
 		}

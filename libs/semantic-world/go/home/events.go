@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 
 	sw "github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
 )
@@ -104,13 +105,22 @@ type Out struct {
 	Left      []Left              // act: the subject's devices the deed did not act on, and why
 }
 
-// Apply folds one event into the world.
-func (h *Home) Apply(ev Event) (Out, error) {
+// Apply folds one event into the world. An event the world cannot take (a variable it names is not there: the world's
+// own "semworld: ..." panic) is its error, never a panic: her start counts it as failed and goes on.
+func (h *Home) Apply(ev Event) (out Out, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			msg, ok := r.(string)
+			if !ok || !strings.HasPrefix(msg, "semworld: ") {
+				panic(r)
+			}
+			out, err = Out{}, fmt.Errorf("home: %s cannot be taken: %s", ev.Kind, msg)
+		}
+	}()
 	if ev.At > h.lastAt {
 		h.lastAt = ev.At
 	}
 	n := len(h.W.Surprises)
-	var out Out
 	switch ev.Kind {
 	case "ha_state":
 		if ev.HA == nil {
