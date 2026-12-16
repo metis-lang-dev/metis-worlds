@@ -61,8 +61,10 @@ func TestAShutFades(t *testing.T) {
 	}
 }
 
-// a lift told closed blocks each ride, whatever any number of people say; its closure run out, it is unsure, not
-// passable; a way round is taken while it is closed. CONTROL: before the closure, the lift is ridden.
+// a lift told closed blocks each ride, whatever any number of people say; a way round is taken while it is closed;
+// its closure run out, it is as believed before the closure (walked: passable, ridden again; staff's until is their
+// word it reopens). CONTROL: before the closure, the lift is ridden; a lift only a plan drew is unsure again after
+// its closure, not passable: the closure returns the belief, it does not open the lift.
 func TestALiftToldClosed(t *testing.T) {
 	m := mustIndex(t, &Map{
 		Levels: []Level{level("1", "<####<"), level("2", "<####<")},
@@ -99,8 +101,17 @@ func TestALiftToldClosed(t *testing.T) {
 	if st != Passable || rides(w, "lift") || !rides(w, "stair") {
 		t.Fatalf("closed: not round by the stair: %v %+v", st, w.Points)
 	}
-	if s := b.State(lift, 7300); s != Unsure {
+	if s := b.State(lift, 7300); s != Passable {
 		t.Fatalf("the closure run out: %v", s)
+	}
+	if w, _, _, _ := m.Ways(b, 7300, P(0, 0), []Pos{{1, 0, 0}}, nil); !rides(w, "lift") {
+		t.Fatalf("the closure run out: not by the lift again: %+v", w.Points)
+	}
+	planned := &Beliefs{}
+	planned.See("plan", lift, true, TrustPlan)
+	planned.Tell(lift, Told{Closed: true, Until: 7200})
+	if s := planned.State(lift, 7300); s != Unsure {
+		t.Fatalf("CONTROL: a planned lift after its closure: %v", s)
 	}
 }
 

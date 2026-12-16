@@ -144,22 +144,19 @@ func (b *Beliefs) P(e Elem, now float64) float64 {
 	return semworld.P(clamp(x))
 }
 
-// State of a thing now: blocked when told closed, or believed below 0.3; unsure between 0.3 and 0.7, or a closure
-// on it has run out; else passable.
+// State of a thing now: blocked while told closed, or believed below 0.3; unsure between 0.3 and 0.7; else
+// passable. A closure that has run out leaves the thing as it was believed before it: staff's until is their word
+// that it reopens then (nina-controller, 2026-12-17; a closure never moved the belief).
 func (b *Beliefs) State(e Elem, now float64) State {
 	b.init()
-	expired := false
-	if t, ok := b.told[e.key()]; ok {
-		if t.Until == 0 || now < t.Until {
-			return Blocked
-		}
-		expired = true
+	if t, ok := b.told[e.key()]; ok && (t.Until == 0 || now < t.Until) {
+		return Blocked
 	}
 	p := b.P(e, now)
 	switch {
 	case p < CutBlocked:
 		return Blocked
-	case p < CutSure || expired:
+	case p < CutSure:
 		return Unsure
 	}
 	return Passable

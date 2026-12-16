@@ -103,7 +103,8 @@ func TestAPlanThenAWalk(t *testing.T) {
 
 // the lift told closed: the held way goes round by the stair at once (map_told gives the way again), step-free no
 // longer known; asked step-free, the only way is the closed lift: blocked, the lift named (she says so, gives no way).
-// Its closure run out, the lift is unsure and the sure stair is still taken; told open again, the lift.
+// Its closure run out, the lift as believed before (staff's edit: sure), ridden again; told closed for good, then
+// told open, the lift.
 func TestTheLiftOutage(t *testing.T) {
 	h := newPlaceHome(t)
 	applyOK(t, h, Event{At: 1, Kind: "map_edit", Person: "facilities", Map: office(t)})
@@ -119,10 +120,11 @@ func TestTheLiftOutage(t *testing.T) {
 		t.Fatalf("step-free while the lift is closed: %v", o.Frame)
 	}
 	o = applyOK(t, h, Event{At: 4000, Kind: "way", Way: toCedar("visitor")}).Way
-	if o.Frame["way_state"] != "way_passable" || !strings.Contains(pts(o), "stair") {
+	if o.Frame["way_state"] != "way_passable" || !strings.Contains(pts(o), "lift") {
 		t.Fatalf("the closure run out: %v %s", o.Frame, pts(o))
 	}
-	o = applyOK(t, h, Event{At: 4001, Kind: "map_told", Person: "facilities", ID: "lift", Var: "closed", Value: "false"}).Way
+	applyOK(t, h, Event{At: 4001, Kind: "map_told", Person: "facilities", ID: "lift", Var: "closed", Value: "true"})
+	o = applyOK(t, h, Event{At: 4002, Kind: "map_told", Person: "facilities", ID: "lift", Var: "closed", Value: "false"}).Way
 	if o.Frame["way_state"] != "way_passable" || !strings.Contains(pts(o), "lift") || o.Frame["way_step_free"] != "yes" {
 		t.Fatalf("open again: %v %s", o.Frame, pts(o))
 	}
