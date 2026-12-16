@@ -41,7 +41,10 @@ import (
 // Kinds are what a device is, in Home Assistant's own vocabulary (the entity domain, refined by the device class
 // where there is one). A provider may bring another kind (its own class): it is kept and commanded by its
 // capabilities; only what is said of kinds here (the frame's kind) does not know it.
-var Kinds = []string{"light", "climate", "fan", "humidifier", "dehumidifier", "shade", "door", "water_heater", "player", "switch"}
+// A siren and an alarm (Home Assistant's siren and alarm_control_panel) are turned on and off as any power: who may
+// sound, silence, arm or disarm one is her rules' (the card's own verbs), not the world's.
+var Kinds = []string{"light", "climate", "fan", "humidifier", "dehumidifier", "shade", "door", "water_heater", "player", "switch",
+	"siren", "alarm"}
 
 // Capabilities are what a device can do; value is a setting's.
 var Capabilities = []string{"power", "level", "mode", "motion", "halt", "playback", "value"}

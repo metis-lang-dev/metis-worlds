@@ -714,3 +714,33 @@ func TestASelectionIsResolvedWithEachDevicesClass(t *testing.T) {
 		t.Errorf("CONTROL: all but the dryer: %+v", got)
 	}
 }
+
+// TestASirenAndAnAlarmAreKindsOfTheirOwn: Home Assistant's siren and alarm_control_panel are kinds the frame says
+// (the person's "the siren", "the alarm"), turned on and off as any power: an alarm armed in any way is on, disarmed
+// off. CONTROL: a lamp beside them is no siren, and an alarm read disarmed is not on.
+func TestASirenAndAnAlarmAreKindsOfTheirOwn(t *testing.T) {
+	h := found(t)
+	m := marking{}
+	armed := map[string]map[string]string{"power": {"disarmed": "off", "*": "on"}}
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(Discovered{Source: "ha",
+		Rooms: []DRoom{{UID: "a1", Name: "Hall"}},
+		Devices: []DDevice{
+			{UID: "s1", Name: "Hall siren", Room: "a1", Kind: "siren", Entity: "siren.hall", Can: []string{"power"},
+				Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}},
+			{UID: "p1", Name: "House alarm", Room: "a1", Kind: "alarm", Entity: "alarm_control_panel.house", Can: []string{"power"}, Read: armed},
+			{UID: "l1", Name: "Hall lamp", Room: "a1", Kind: "light", Entity: "light.hall", Can: []string{"power"},
+				Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}},
+		}})})
+	for e, s := range map[string]string{"siren.hall": "off", "alarm_control_panel.house": "armed_away", "light.hall": "off"} {
+		apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st(e, s))})
+	}
+	m.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall"}}).Lines["home"])
+	m.has(t, "holds(one, siren)", "holds(one, alarm)", "holds(one, light)", "is(all, on, alarm)", "is(none, on, siren)")
+	m.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall", Kind: "alarm"}}).Lines["home"])
+	m.has(t, "size(one)", "can(all, turn_off)", "so(all, turn_on)", "so(none, turn_off)")
+	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("alarm_control_panel.house", "disarmed"))})
+	m.take(apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall", Kind: "siren"}}).Lines["home"])
+	m.has(t, "size(one)", "holds(none, light)", "can(all, turn_on)")
+	m.take(apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall"}}).Lines["home"])
+	m.has(t, "is(none, on, alarm)")
+}
