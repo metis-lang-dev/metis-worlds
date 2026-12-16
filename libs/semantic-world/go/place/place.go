@@ -73,10 +73,11 @@ type Gate struct {
 
 // Link is a lift or a stair between two landings, on two levels.
 type Link struct {
-	ID      string
-	A, B    Pos
-	Seconds int  // each way
-	Closed  bool // told closed: no way uses it
+	ID       string
+	A, B     Pos
+	Seconds  int  // each way
+	Closed   bool // told closed: no way uses it
+	StepFree bool // as checked (a lift); never read from the grid
 }
 
 // Space is a room, a hallway, a lobby: its id and its cells. A cell lies in one space at most.
@@ -92,6 +93,8 @@ type Map struct {
 	Links  []Link
 	Spaces []Space
 	Zones  []Zone // the containment tree: storeys, spaces and what they lie in
+	Marks  []Mark // meeting points, checkpoints, exits, landmarks
+	Holds  []Holds
 
 	gate  map[Pos]*Gate
 	links map[Pos][]*Link

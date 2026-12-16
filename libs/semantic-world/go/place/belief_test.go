@@ -18,7 +18,7 @@ var door = Elem{Kind: "gate", ID: "d"}
 // the walk, unsure, and the door named as the least sure.
 func TestAPlanIsUnsureAWalkMakesItPassable(t *testing.T) {
 	m, b := doorway(t)
-	w, st, weak, ok := m.Ways(b, 0, P(0, 0), []Pos{P(6, 0)})
+	w, st, weak, ok := m.Ways(b, 0, P(0, 0), []Pos{P(6, 0)}, nil)
 	if !ok || st != Unsure || weak.Kind != "cell" && weak != door {
 		t.Fatalf("CONTROL plan alone: %v %v %+v", ok, st, weak)
 	}
@@ -26,7 +26,7 @@ func TestAPlanIsUnsureAWalkMakesItPassable(t *testing.T) {
 		b.See("walk-7", Elem{Kind: "cell", At: c}, true, TrustWalk)
 	}
 	b.See("walk-7", door, true, TrustWalk)
-	if _, st, _, _ := m.Ways(b, 0, P(0, 0), []Pos{P(6, 0)}); st != Passable {
+	if _, st, _, _ := m.Ways(b, 0, P(0, 0), []Pos{P(6, 0)}, nil); st != Passable {
 		t.Fatalf("after the walk: %v", st)
 	}
 }
@@ -53,7 +53,7 @@ func TestAShutFades(t *testing.T) {
 	if s := b.State(door, 60); s != Blocked {
 		t.Fatalf("just said: %v (p %.2f)", s, b.P(door, 60))
 	}
-	if _, st, _, _ := m.Ways(b, 60, P(0, 0), []Pos{P(6, 0)}); st != Blocked {
+	if _, st, _, _ := m.Ways(b, 60, P(0, 0), []Pos{P(6, 0)}, nil); st != Blocked {
 		t.Fatalf("the way just said: %v", st)
 	}
 	if s := b.State(door, 6*3600); s != Unsure {
@@ -84,7 +84,7 @@ func TestALiftToldClosed(t *testing.T) {
 		}
 		return false
 	}
-	w, st, _, _ := m.Ways(b, 0, P(0, 0), []Pos{{1, 0, 0}})
+	w, st, _, _ := m.Ways(b, 0, P(0, 0), []Pos{{1, 0, 0}}, nil)
 	if st != Passable || !rides(w, "lift") {
 		t.Fatalf("CONTROL: %v %+v", st, w.Points)
 	}
@@ -95,7 +95,7 @@ func TestALiftToldClosed(t *testing.T) {
 	if b.State(lift, 100) != Blocked {
 		t.Fatal("visitors reopened a closed lift")
 	}
-	w, st, _, _ = m.Ways(b, 100, P(0, 0), []Pos{{1, 0, 0}})
+	w, st, _, _ = m.Ways(b, 100, P(0, 0), []Pos{{1, 0, 0}}, nil)
 	if st != Passable || rides(w, "lift") || !rides(w, "stair") {
 		t.Fatalf("closed: not round by the stair: %v %+v", st, w.Points)
 	}
@@ -108,11 +108,11 @@ func TestALiftToldClosed(t *testing.T) {
 func TestABlockedWayIsNamed(t *testing.T) {
 	m, b := doorway(t)
 	b.Tell(door, Told{Closed: true})
-	_, st, weak, ok := m.Ways(b, 0, P(0, 0), []Pos{P(6, 0)})
+	_, st, weak, ok := m.Ways(b, 0, P(0, 0), []Pos{P(6, 0)}, nil)
 	if !ok || st != Blocked || weak != door {
 		t.Fatalf("blocked: %v %v %+v", ok, st, weak)
 	}
-	if _, _, _, ok := m.Ways(b, 0, P(0, 0), []Pos{{0, 9, 9}}); ok {
+	if _, _, _, ok := m.Ways(b, 0, P(0, 0), []Pos{{0, 9, 9}}, nil); ok {
 		t.Fatal("a way to nowhere")
 	}
 }

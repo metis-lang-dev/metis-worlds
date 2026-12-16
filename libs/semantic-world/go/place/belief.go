@@ -3,6 +3,8 @@ package place
 import (
 	"fmt"
 	"math"
+	"sort"
+	"strings"
 
 	"github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
 )
@@ -181,10 +183,13 @@ func (m *Map) elems(q Pos, link *Link) []Elem {
 // Ways: the route from a cell to the nearest of to, over what is believed: first over the passable only; if there
 // is none, with the unsure; if none, with the blocked. → the way, its state (its least sure thing's), that thing
 // (the first on the way, for "I'm not sure the door by the kitchen is open"), and whether there is a way at all.
-func (m *Map) Ways(b *Beliefs, now float64, from Pos, to []Pos) (Way, State, Elem, bool) {
+//
+// only, when given, leaves out what an audience may not pass (open_to) or a step-free way may not (a gate, a link
+// not checked step-free), in every tier.
+func (m *Map) Ways(b *Beliefs, now float64, from Pos, to []Pos, only func(Elem) bool) (Way, State, Elem, bool) {
 	for tier := Passable; tier <= Blocked; tier++ {
 		allow := tier
-		w, ok := m.route(from, to, func(e Elem) bool { return b.State(e, now) <= allow })
+		w, ok := m.route(from, to, func(e Elem) bool { return (only == nil || only(e)) && b.State(e, now) <= allow })
 		if !ok {
 			continue
 		}
@@ -209,4 +214,92 @@ func (m *Map) Ways(b *Beliefs, now float64, from Pos, to []Pos) (Way, State, Ele
 		return w, worst, at, true
 	}
 	return Way{}, Blocked, Elem{}, false
+}
+
+// BeliefsState is Beliefs as kept in a snapshot.
+type BeliefsState struct {
+	Odds  map[string]float64
+	Level map[int]float64
+	Once  map[string]bool
+	Shuts map[string][2]float64 // odds, at
+	Told  map[string]Told
+}
+
+// Export: the beliefs as kept.
+func (b *Beliefs) Export() BeliefsState {
+	b.init()
+	s := BeliefsState{Odds: map[string]float64{}, Level: map[int]float64{}, Once: map[string]bool{}, Shuts: map[string][2]float64{}, Told: map[string]Told{}}
+	for k, v := range b.odds {
+		s.Odds[k] = v
+	}
+	for k, v := range b.level {
+		s.Level[k] = v
+	}
+	for k := range b.once {
+		s.Once[k] = true
+	}
+	for k, v := range b.shuts {
+		s.Shuts[k] = [2]float64{v.odds, v.at}
+	}
+	for k, v := range b.told {
+		s.Told[k] = v
+	}
+	return s
+}
+
+// Import: the beliefs from a snapshot's.
+func (b *Beliefs) Import(s BeliefsState) {
+	*b = Beliefs{}
+	b.init()
+	for k, v := range s.Odds {
+		b.odds[k] = v
+	}
+	for k, v := range s.Level {
+		b.level[k] = v
+	}
+	for k := range s.Once {
+		b.once[k] = true
+	}
+	for k, v := range s.Shuts {
+		b.shuts[k] = shut{odds: v[0], at: v[1]}
+	}
+	for k, v := range s.Told {
+		b.told[k] = v
+	}
+}
+
+// HashText: the beliefs in a fixed order, for the world's hash.
+func (b *Beliefs) HashText() string {
+	s := b.Export()
+	var out strings.Builder
+	for _, k := range sortedKeys(s.Odds) {
+		fmt.Fprintf(&out, "bo %s %.6f\n", k, s.Odds[k])
+	}
+	lv := make([]int, 0, len(s.Level))
+	for k := range s.Level {
+		lv = append(lv, k)
+	}
+	sort.Ints(lv)
+	for _, k := range lv {
+		fmt.Fprintf(&out, "bl %d %.6f\n", k, s.Level[k])
+	}
+	for _, k := range sortedKeys(s.Once) {
+		fmt.Fprintf(&out, "b1 %s\n", k)
+	}
+	for _, k := range sortedKeys(s.Shuts) {
+		fmt.Fprintf(&out, "bs %s %v\n", k, s.Shuts[k])
+	}
+	for _, k := range sortedKeys(s.Told) {
+		fmt.Fprintf(&out, "bt %s %+v\n", k, s.Told[k])
+	}
+	return out.String()
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }

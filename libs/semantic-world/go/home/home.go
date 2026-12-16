@@ -161,9 +161,10 @@ type Home struct {
 	changed  []sw.Changed         // the watches' firings since the last settle event's Out
 	happened []Occurrence         // someone else's changes to discovered devices since then (climate.go)
 
-	wire     *wiring  // the discovered home's handles and entities (found.go): derived, rebuilt when it changes
-	focus    *Subject // the subject (subject.go): nil none
-	frame    *Framed  // … resolved, as of frameGen
+	wire     *wiring    // the discovered home's handles and entities (found.go): derived, rebuilt when it changes
+	focus    *Subject   // the subject (subject.go): nil none
+	place    *placeHeld // the premises' building map (place.go): nil none
+	frame    *Framed    // … resolved, as of frameGen
 	frameGen uint64
 	gen      uint64 // counts what may change a subject's devices
 }

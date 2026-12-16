@@ -81,7 +81,8 @@ func (h *Home) Snapshot() ([]byte, error) {
 	}
 	// a refused reading waiting for a second that agrees (semworld ObserveGauss): the last further value, below
 	waiting := h.W.Pending()
-	if h.focus != nil || len(h.happened) > 0 || len(waiting) > 0 { // likewise a further value, only when there is a
+	more := h.place != nil                                                 // the building map, last (place.go): what precedes it is written too
+	if h.focus != nil || len(h.happened) > 0 || len(waiting) > 0 || more { // likewise a further value, only when there is a
 		f := Subject{} // subject (an empty one, with no member, when there is none and something follows)
 		if h.focus != nil {
 			f = *h.focus
@@ -90,13 +91,21 @@ func (h *Home) Snapshot() ([]byte, error) {
 			return nil, err
 		}
 	}
-	if len(h.happened) > 0 || len(waiting) > 0 { // what was seen happen and is not said yet: a settle says it
+	if len(h.happened) > 0 || len(waiting) > 0 || more { // what was seen happen and is not said yet: a settle says it
 		if err := e.Encode(append([]Occurrence{}, h.happened...)); err != nil {
 			return nil, err
 		}
 	}
-	if len(waiting) > 0 { // last, and only while there is one: a snapshot without one is as it was
+	if len(waiting) > 0 || more { // only while there is one (or the map follows): a snapshot without is as it was
+		if waiting == nil {
+			waiting = map[string]float64{}
+		}
 		if err := e.Encode(waiting); err != nil {
+			return nil, err
+		}
+	}
+	if more {
+		if err := e.Encode(h.place.snap()); err != nil {
 			return nil, err
 		}
 	}
@@ -132,6 +141,17 @@ func (h *Home) Restore(b []byte) error {
 	}
 	var waiting map[string]float64
 	if err := dec.Decode(&waiting); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	var held *placeHeld // the building map, last (place.go)
+	var ps placeSnap
+	if err := dec.Decode(&ps); err == nil {
+		p, err := ps.held()
+		if err != nil {
+			return err
+		}
+		held = p
+	} else if !errors.Is(err, io.EOF) {
 		return err
 	}
 	// gob drops empty maps: a writer must find them made
@@ -196,8 +216,8 @@ func (h *Home) Restore(b []byte) error {
 	h.B.SetSnap(s.Board)
 	oldP, oldR, oldO, oldRF, oldF := h.pend, h.radar, h.out, h.runFrom, h.fans
 	oldFU, oldL, oldSt := h.feedUp, h.last, h.started
-	oldFocus, oldH := h.focus, h.happened
-	h.focus, h.happened, h.wire, h.frame = focus, happened, nil, nil
+	oldFocus, oldH, oldMap := h.focus, h.happened, h.place
+	h.focus, h.happened, h.wire, h.frame, h.place = focus, happened, nil, nil, held
 	h.gen++
 	h.pend, h.radar, h.out = map[string]*pending{}, map[string]*radar{}, map[string]*[2]float64{}
 	for k, p := range s.Pend {
@@ -225,7 +245,7 @@ func (h *Home) Restore(b []byte) error {
 		h.B.SetSnap(oldB)
 		h.pend, h.radar, h.out, h.runFrom, h.fans = oldP, oldR, oldO, oldRF, oldF
 		h.feedUp, h.last, h.started = oldFU, oldL, oldSt
-		h.focus, h.happened, h.wire, h.frame = oldFocus, oldH, nil, nil
+		h.focus, h.happened, h.wire, h.frame, h.place = oldFocus, oldH, nil, nil, oldMap
 		return fmt.Errorf("the restored world's hash is %s, the snapshot's %s", got, s.Hash)
 	}
 	h.sent, h.receipts = sent, nil

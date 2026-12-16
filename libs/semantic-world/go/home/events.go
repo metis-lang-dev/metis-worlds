@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/place"
 	sw "github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
 )
 
@@ -87,6 +88,10 @@ type Event struct {
 	Home *Discovered `json:"home,omitempty"`
 	Sel  *Selection  `json:"sel,omitempty"`
 	Do   *Deed       `json:"do,omitempty"`
+	// the building map (place.go)
+	Map   *place.File `json:"map,omitempty"`
+	Trust float64     `json:"trust,omitempty"`
+	Way   *WayAsk     `json:"way,omitempty"`
 }
 
 // Out is what applying an event produced: outputs, recomputed by a replay, never read back.
@@ -103,6 +108,7 @@ type Out struct {
 	Subject   *Framed             // focus: the subject as resolved
 	Orders    []Order             // act: what each device's provider is asked
 	Left      []Left              // act: the subject's devices the deed did not act on, and why
+	Way       *WayOut             // way, map_*: the way held, as now believed (place.go)
 }
 
 // Apply folds one event into the world. An event the world cannot take (a variable it names is not there: the world's
@@ -122,6 +128,10 @@ func (h *Home) Apply(ev Event) (out Out, err error) {
 	}
 	n := len(h.W.Surprises)
 	switch ev.Kind {
+	case "map_seen", "map_edit", "map_told", "way":
+		if err := h.applyPlace(ev, &out); err != nil {
+			return Out{}, err
+		}
 	case "ha_state":
 		if ev.HA == nil {
 			return out, fmt.Errorf("home: ha_state without a state")
@@ -416,7 +426,8 @@ func (h *Home) hash(numbers bool) string {
 	if len(h.happened) > 0 { // likewise: what was seen happen and is not said yet (a settle says it)
 		p("H %v\n", h.happened)
 	}
-	waiting := w.Pending() // likewise: a refused reading waiting for a second that agrees (semworld ObserveGauss)
+	p("%s", h.place.hashText()) // likewise: the building map, only when there is one (place.go)
+	waiting := w.Pending()      // likewise: a refused reading waiting for a second that agrees (semworld ObserveGauss)
 	for _, k := range allKeys(waiting) {
 		p("G %s %v\n", k, waiting[k])
 	}

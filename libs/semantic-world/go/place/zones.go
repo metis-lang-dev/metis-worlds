@@ -11,6 +11,7 @@ import (
 type Zone struct {
 	ID     string
 	PartOf string
+	Class  string // site, building, storey, space or under it (the ontology's)
 }
 
 // LiesIn: every zone z lies in, over any number of part_of steps, sorted (ontology wayfinding's lies_in). A zone that

@@ -89,15 +89,6 @@ func TestPlacedInTheMill(t *testing.T) {
 	}
 }
 
-func contains[T comparable](xs []T, x T) bool {
-	for _, y := range xs {
-		if y == x {
-			return true
-		}
-	}
-	return false
-}
-
 // The same answers as the ontology: the office's segment graph written as an instance of behavior/wayfinding,
 // metisc's lies_in and placed_in read off its grounding, compared with Go's, pair for pair; no flaw. Needs METISC
 // and NINA_WAYFINDING (nina-narratives ontology/behavior/wayfinding/wayfinding.llp); skipped without them. CONTROL:
