@@ -91,6 +91,7 @@ type Map struct {
 	Gates  []Gate
 	Links  []Link
 	Spaces []Space
+	Zones  []Zone // the containment tree: storeys, spaces and what they lie in
 
 	gate  map[Pos]*Gate
 	links map[Pos][]*Link
