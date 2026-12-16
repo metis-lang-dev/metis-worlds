@@ -716,8 +716,9 @@ func TestASelectionIsResolvedWithEachDevicesClass(t *testing.T) {
 }
 
 // TestASirenAndAnAlarmAreKindsOfTheirOwn: Home Assistant's siren and alarm_control_panel are kinds the frame says
-// (the person's "the siren", "the alarm"), turned on and off as any power: an alarm armed in any way is on, disarmed
-// off. CONTROL: a lamp beside them is no siren, and an alarm read disarmed is not on.
+// (the person's "the siren", "the alarm"), each with acts of its own: a siren is sounded and silenced, an alarm armed
+// and disarmed (armed in any way is on, disarmed off), and nothing else reaches either. CONTROL: a room's turn_off
+// reaches its lamp, never its alarm or its siren; sound and arm reach no lamp; a disarmed alarm is not on.
 func TestASirenAndAnAlarmAreKindsOfTheirOwn(t *testing.T) {
 	h := found(t)
 	m := marking{}
@@ -731,16 +732,48 @@ func TestASirenAndAnAlarmAreKindsOfTheirOwn(t *testing.T) {
 			{UID: "l1", Name: "Hall lamp", Room: "a1", Kind: "light", Entity: "light.hall", Can: []string{"power"},
 				Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}},
 		}})})
-	for e, s := range map[string]string{"siren.hall": "off", "alarm_control_panel.house": "armed_away", "light.hall": "off"} {
+	for e, s := range map[string]string{"siren.hall": "off", "alarm_control_panel.house": "armed_away", "light.hall": "on"} {
 		apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st(e, s))})
 	}
 	m.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall"}}).Lines["home"])
-	m.has(t, "holds(one, siren)", "holds(one, alarm)", "holds(one, light)", "is(all, on, alarm)", "is(none, on, siren)")
+	m.has(t, "holds(one, siren)", "holds(one, alarm)", "holds(one, light)", "is(all, on, alarm)", "is(none, on, siren)",
+		"can(some, turn_off)", "can(some, disarm)", "can(some, sound)")
 	m.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall", Kind: "alarm"}}).Lines["home"])
-	m.has(t, "size(one)", "can(all, turn_off)", "so(all, turn_on)", "so(none, turn_off)")
+	m.has(t, "size(one)", "can(all, disarm)", "can(all, arm)", "so(all, arm)", "so(none, disarm)", "can(none, turn_off)", "can(none, turn_on)",
+		"can(none, sound)")
+	m.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall", Kind: "siren"}}).Lines["home"])
+	m.has(t, "size(one)", "can(all, sound)", "can(none, turn_on)", "can(none, arm)")
+	m.take(apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall", Kind: "light"}}).Lines["home"])
+	m.has(t, "can(all, turn_off)", "can(none, sound)", "can(none, disarm)")
 	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("alarm_control_panel.house", "disarmed"))})
-	m.take(apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall", Kind: "siren"}}).Lines["home"])
-	m.has(t, "size(one)", "holds(none, light)", "can(all, turn_on)")
 	m.take(apply(t, h, Event{At: 5, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall"}}).Lines["home"])
 	m.has(t, "is(none, on, alarm)")
+}
+
+// TestARoomsEverythingOffNeverDisarmsItsAlarm: an order for a whole room is carried on every device that takes it, and
+// an alarm and a siren take only their own acts. CONTROL: the lamp beside them is turned off.
+func TestARoomsEverythingOffNeverDisarmsItsAlarm(t *testing.T) {
+	h := found(t)
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(Discovered{Source: "ha",
+		Rooms: []DRoom{{UID: "a1", Name: "Hall"}},
+		Devices: []DDevice{
+			{UID: "s1", Name: "Hall siren", Room: "a1", Kind: "siren", Entity: "siren.hall", Can: []string{"power"},
+				Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}},
+			{UID: "p1", Name: "House alarm", Room: "a1", Kind: "alarm", Entity: "alarm_control_panel.house", Can: []string{"power"},
+				Read: map[string]map[string]string{"power": {"disarmed": "off", "*": "on"}}},
+			{UID: "l1", Name: "Hall lamp", Room: "a1", Kind: "light", Entity: "light.hall", Can: []string{"power"},
+				Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}},
+		}})})
+	for e, s := range map[string]string{"siren.hall": "on", "alarm_control_panel.house": "armed_away", "light.hall": "on"} {
+		apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st(e, s))})
+	}
+	apply(t, h, Event{At: 3, Kind: "focus", Member: "home", Sel: &Selection{Room: "hall"}})
+	out := apply(t, h, Event{At: 4, Kind: "act", Member: "home", Rule: "off", Do: &Deed{Act: "turn_off"}})
+	var on []string
+	for _, o := range out.Orders {
+		on = append(on, o.Entity)
+	}
+	if !slices.Equal(on, []string{"light.hall"}) {
+		t.Fatalf("a room's turn_off went to %v, want the lamp alone", on)
+	}
 }

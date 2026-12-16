@@ -44,14 +44,21 @@ import (
 // One subject at a time: a focus is the home's attention, and the host brings one matter to the rules per beat.
 
 // Acts are what can be done to a device (Home Assistant's services, by what they do, not by entity domain).
-var Acts = []string{"turn_on", "turn_off", "open", "shut", "stop", "play", "pause", "set"}
+var Acts = []string{"turn_on", "turn_off", "open", "shut", "stop", "play", "pause", "set", "sound", "silence", "arm", "disarm"}
+
+// ownActs: a kind whose power is no one's to turn on or off with the rest: a siren is only sounded and silenced, an
+// alarm only armed and disarmed, and no other act reaches it (a room's "everything off" never disarms the alarm, nor
+// its "everything on" sounds the siren). Who may sound, silence, arm or disarm is Nina's rules' (her devices card).
+var ownActs = map[string][]string{"siren": {"sound", "silence"}, "alarm": {"arm", "disarm"}}
 
 // act: the capability an act needs, and the variable and value it leaves ("" none).
 var actOf = map[string][3]string{
 	"turn_on": {"power", "power", "on"}, "turn_off": {"power", "power", "off"},
 	"open": {"motion", "motion", "open"}, "shut": {"motion", "motion", "shut"},
 	"stop": {"halt", "", ""}, "play": {"playback", "playback", "playing"}, "pause": {"playback", "playback", "paused"},
-	"set": {"", "", ""}, // a level, a mode or a setting: the subject's what and value
+	"set":   {"", "", ""}, // a level, a mode or a setting: the subject's what and value
+	"sound": {"power", "power", "on"}, "silence": {"power", "power", "off"},
+	"arm": {"power", "power", "on"}, "disarm": {"power", "power", "off"},
 }
 
 // Scopes are what a subject is.
@@ -409,7 +416,7 @@ func can(e *sw.Entry, c string) bool { return in(strings.Fields(e.Attrs["can"]),
 // predicted and read back.
 func (h *Home) target(e *sw.Entry, act, what, value string) (variable, val string, able bool) {
 	a, known := actOf[act]
-	if !known {
+	if !known || !ownKind(e.Attrs["class"], act) {
 		return "", "", false
 	}
 	if act != "set" {
@@ -892,4 +899,18 @@ func (h *Home) subjectRooms() []string {
 		}
 	}
 	return out
+}
+
+// ownKind: whether a device of this class takes the act: a siren and an alarm only their own acts (ownActs), and
+// their own acts no other device.
+func ownKind(class, act string) bool {
+	if own, ok := ownActs[class]; ok {
+		return slices.Contains(own, act)
+	}
+	for _, own := range ownActs {
+		if slices.Contains(own, act) {
+			return false
+		}
+	}
+	return true
 }
