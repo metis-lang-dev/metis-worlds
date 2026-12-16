@@ -29,6 +29,8 @@ import (
 //	seen       ID Value Ref             Seen (a linked device ID at VALUE dBm, via REF; unlinked: refused)
 //	machine    Value Ref Limit          SetMachine (the machine she runs on is at VALUE °C by sensor REF, against
 //	                                     LIMIT °C, the provider's setting: her own, never a room's)
+//	count      ID Ref Value             Count (a scanner counted VALUE of source REF in room ID: bluetooth, the devices
+//	                                     in the room's band; network, the addresses answering; counts only: occupancy.go)
 //	dnd        Value Ref                SetDND (do-not-disturb on | off, the person's switch or their phone's: quiet)
 //	narration  Value Ref                SetNarration (what she may bring up by herself, the person's setting:
 //	                                     info | important | urgent | off; urgent and off are quiet)
@@ -247,6 +249,14 @@ func (h *Home) Apply(ev Event) (Out, error) {
 			return out, fmt.Errorf("home: near %q by %q: an RSSI and the phone's name", ev.Value, ev.Ref)
 		}
 		h.SetNear(rssi, ev.Ref, ev.At)
+	case "count":
+		n, err := strconv.Atoi(ev.Value)
+		if err != nil {
+			return out, fmt.Errorf("home: count %q: not a number", ev.Value)
+		}
+		if err := h.Count(ev.ID, ev.Ref, n, ev.At); err != nil {
+			return out, err
+		}
 	case "dnd":
 		if ev.Value != "on" && ev.Value != "off" {
 			return out, fmt.Errorf("home: dnd %q: on or off", ev.Value)
