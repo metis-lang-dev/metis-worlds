@@ -2,6 +2,7 @@ package home
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"slices"
 	"strconv"
@@ -190,7 +191,7 @@ func TestEveryKindIsReadByWhatItCanDo(t *testing.T) {
 	if got["doorbell_chime"].OK || got["ground_kitchen_counter_lamp"].OK {
 		t.Fatal("an unavailable device, and one never read, answer")
 	}
-	if l := line(h, 3, "ground_kitchen_ceiling_light.brightness"); !strings.HasPrefix(l, "Kitchen ceiling light brightness: 40 (sure, sensor") {
+	if l := line(h, 3, "ground_kitchen_ceiling_light.brightness"); !strings.HasPrefix(l, "Kitchen ceiling light brightness setting: 40 (sure, sensor") {
 		t.Fatalf("%q", l)
 	}
 }
@@ -775,5 +776,24 @@ func TestARoomsEverythingOffNeverDisarmsItsAlarm(t *testing.T) {
 	}
 	if !slices.Equal(on, []string{"light.hall"}) {
 		t.Fatalf("a room's turn_off went to %v, want the lamp alone", on)
+	}
+}
+
+// A DEVICE'S LEVEL IS ITS SETTING, NEVER THE ROOM'S READING (the Fire, 2026-12-16: a thermostat's target, 83, was
+// read as "Living room heating temperature: 83 (sure, sensor)", and her task, taking the room as cold, set it to 85).
+// A level a device takes is worded as that device's setting. CONTROL: the room's own thermometer, in the same room,
+// is still the room's temperature, at its own value, untouched by the thermostat's target.
+func TestADevicesLevelIsItsSetting(t *testing.T) {
+	h := found(t)
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("climate.bedroom", "heat", "temperature", 28.0))})
+	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("sensor.bedroom_temperature", "17.0"))})
+	l := line(h, 3, "upper_bedroom_thermostat.temperature")
+	if !strings.HasPrefix(l, "Thermostat temperature setting: 28 (sure") {
+		t.Errorf("the thermostat's target: %q", l)
+	}
+	v, known := h.gaussKnown("upper_bedroom", "temperature")
+	if !known || math.Abs(v.G.Mean-17) > 0.5 {
+		t.Errorf("CONTROL: the bedroom's thermometer: %+v (known %v), want 17, not the thermostat's 28", v, known)
 	}
 }

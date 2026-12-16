@@ -919,7 +919,15 @@ func (h *Home) foundPhrase(e *sw.Entry, name string) (sw.Phrase, bool) {
 	case name == "power":
 		return sw.Phrase{Subject: who}, true
 	}
-	return sw.Phrase{Subject: who + " " + strings.ReplaceAll(name, "_", " ")}, true
+	n := strings.ReplaceAll(name, "_", " ")
+	var levels map[string]Bounds
+	json.Unmarshal([]byte(e.Attrs["levels"]), &levels)
+	if _, ok := levels[name]; ok { // a level the device takes (what a set changes: target): its own setting, never a
+		// reading of the place around it (the Fire, 2026-12-16: a thermostat's target, 83, was read as the room's
+		// temperature, and her task set it higher for a room it took as cold)
+		return sw.Phrase{Subject: who + " " + n + " setting"}, true
+	}
+	return sw.Phrase{Subject: who + " " + n}, true
 }
 
 // Thing is a discovered device or setting as State reads it.
