@@ -18,8 +18,7 @@ func TestWhatGoesOnInAPlaceIsTheFamilyOfItsDevices(t *testing.T) {
 		Entity: "humidifier.kitchen_dryer", Class: "dehumidifier", Can: []string{"power"},
 		Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}},
 		DDevice{UID: "d11", Name: "Kitchen window", Room: "a1", Kind: "sensor", Entity: "binary_sensor.kitchen_window",
-			Class: "window", Modes: map[string]Options{"window_open": {Options: []string{"on", "off"}}},
-			Read: map[string]map[string]string{"window_open": {"on": "on", "off": "off"}}})
+			Class: "window", Read: map[string]map[string]string{"window_open": {"on": "on", "off": "off"}}}) // a reading only (nina-ha-plugin's discovery)
 	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(d)})
 	kept := []string{"lighting", "dehumidifying", "airing"}
 	signs := func(s Selected) []Sign { // the host's, from its ports (a switch: none here)

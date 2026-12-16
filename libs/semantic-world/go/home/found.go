@@ -675,6 +675,24 @@ func (h *Home) declare(e *sw.Entry, d DDevice) {
 	for n, o := range d.Modes {
 		h.cat(e.ID, n, o.Options)
 	}
+	// a reading of its own (a window's contact: window_open), neither a capability nor a mode: its values are what its
+	// read row gives. A reading a capability or a mode declares keeps theirs.
+	for _, n := range allKeys(d.Read) {
+		if _, mode := d.Modes[n]; !slices.Contains(d.Can, n) && !mode {
+			h.cat(e.ID, n, readValues(d.Read[n]))
+		}
+	}
+}
+
+// readValues: the values a read row gives, each once, in order.
+func readValues(r map[string]string) []string {
+	var out []string
+	for _, k := range allKeys(r) {
+		if v := r[k]; !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // norm: a value as it is compared: a number in its shortest form ("23.0" is "23"), a list or a record (a colour's
