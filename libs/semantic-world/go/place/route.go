@@ -57,7 +57,10 @@ func (q *pq) Pop() any     { o := *q; x := o[len(o)-1]; *q = o[:len(o)-1]; retur
 
 // Route: Dijkstra from a cell to the nearest cell of to, over the steps and the open links. Ties go to fewer cells,
 // then to the smaller (level, row, column), so the order the map was given in changes nothing. ok false: no way.
-func (m *Map) Route(from Pos, to []Pos) (Way, bool) {
+func (m *Map) Route(from Pos, to []Pos) (Way, bool) { return m.route(from, to, nil) }
+
+// route: Route over the steps whose things ok allows (nil: all).
+func (m *Map) route(from Pos, to []Pos, ok func(Elem) bool) (Way, bool) {
 	goal := map[Pos]bool{}
 	for _, p := range to {
 		goal[p] = true
@@ -80,7 +83,15 @@ func (m *Map) Route(from Pos, to []Pos) (Way, bool) {
 			end, found = it.p, true
 			break
 		}
+	next:
 		for _, e := range m.Next(it.p) {
+			if ok != nil {
+				for _, x := range m.elems(e.To, e.Link) {
+					if !ok(x) {
+						continue next
+					}
+				}
+			}
 			c, h := it.cost+e.Cost, it.hops+1
 			r, seen := best[e.To]
 			better := !seen || c < r.cost || (c == r.cost && (h < r.hops || (h == r.hops && it.p.less(r.prev))))
@@ -128,6 +139,9 @@ func (m *Map) Route(from Pos, to []Pos) (Way, bool) {
 // the heading on the grid, rows growing down); each link ridden; the end.
 func (m *Map) points(cells []Pos, rode map[int]string) []Point {
 	out := []Point{{At: cells[0], What: "start"}}
+	if id, ok := rode[0]; ok && len(cells) > 1 { // the way starts on a landing: the ride is said too
+		out = append(out, Point{At: cells[0], What: "link", Link: id})
+	}
 	for i := 1; i < len(cells)-1; i++ {
 		if id, ok := rode[i]; ok {
 			out = append(out, Point{At: cells[i], What: "link", Link: id})
