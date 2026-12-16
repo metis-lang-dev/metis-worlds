@@ -40,7 +40,10 @@ type Map struct {
 		Entity *string  `json:"entity"`
 		Source string   `json:"source"`
 	} `json:"tvs"`
-	Radar        map[string]json.RawMessage `json:"radar"`        // room → binary_sensor | null
+	Radar map[string]json.RawMessage `json:"radar"` // room → binary_sensor | null
+	// HerRoom: the room her machine stands in, her own radar and scanner with it ("": not said; the host tells
+	// neither to the world then): her radar is that room's radar entity, her scanner's counts that room's
+	HerRoom      string                     `json:"her_room,omitempty"`
 	Thermometers map[string]json.RawMessage `json:"thermometers"` // room → {temperature, humidity} | null
 	Sun          string                     `json:"sun"`
 	Thresholds   map[string]json.RawMessage `json:"thresholds"`
@@ -69,6 +72,9 @@ func LoadMap(path string) (*Map, error) {
 	m := &Map{}
 	if err := json.Unmarshal(b, m); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if _, ok := m.Rooms[m.HerRoom]; m.HerRoom != "" && !ok {
+		return nil, fmt.Errorf("%s: her_room %q is no room of the map", path, m.HerRoom)
 	}
 	return m, nil
 }

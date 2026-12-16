@@ -1,7 +1,10 @@
 package home
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	sw "github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go/semworld"
@@ -144,4 +147,22 @@ func contains(xs []string, x string) bool {
 		}
 	}
 	return false
+}
+
+// her_room names the room her machine stands in: a room of the map, or the map is refused.
+func TestHerRoomIsARoomOfTheMap(t *testing.T) {
+	b, err := os.ReadFile("../testdata/home.wired.map.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for room, ok := range map[string]bool{"r2": true, "r9": false} {
+		p := filepath.Join(t.TempDir(), "m.json")
+		if err := os.WriteFile(p, []byte(strings.Replace(string(b), "{", `{"her_room": "`+room+`", `, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		m, err := LoadMap(p)
+		if ok && (err != nil || m.HerRoom != room) || !ok && err == nil {
+			t.Fatalf("her_room %s: %v %v", room, m, err)
+		}
+	}
 }
