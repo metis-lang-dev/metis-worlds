@@ -155,6 +155,9 @@ func (h *Home) lastRead(id, variable string) (string, bool) {
 // waiting: whether a command of hers waits on any of the device's variables (a player she told to play turns on;
 // a light she set the brightness of turns on: neither is someone else's change).
 func (h *Home) waiting(id string) bool {
+	if h.slotHers { // her command on her map's name for the device this reading is of
+		return true
+	}
 	for k := range h.pend {
 		if strings.HasPrefix(k, id+".") {
 			return true

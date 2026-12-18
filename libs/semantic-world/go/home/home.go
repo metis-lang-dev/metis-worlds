@@ -146,6 +146,7 @@ type Home struct {
 	sent     map[string]sentCmd // var key → the number of the command in pend
 	receipts []Receipt          // since the last Out
 	readAt   float64            // the time of the reading being folded in (0: none known)
+	slotHers bool               // while a reading is folded in: a command of hers waits on a slot of her map that reads its entity
 	fans     map[string][2]string
 	radar    map[string]*radar
 	out      map[string]*[2]float64 // unit → the last outside reading not yet folded in, and when
@@ -423,12 +424,34 @@ func (h *Home) Ingest(st HAState, now float64) {
 	defer h.W.Unlock()
 	h.feedUp = true
 	h.readAt = st.Updated
+	h.slotHers = h.slotWaiting(st.EntityID) // before the slot's own reading confirms (and so clears) her command
 	for _, f := range h.by[st.EntityID] {
 		f(&st, now)
 	}
 	h.foundIngest(&st, now)
 	h.gen++
 	h.readAt = 0
+	h.slotHers = false
+}
+
+// slotWaiting: a command of hers waits on a slot of her map that reads ENTITY (a light's or TV's entity, a unit's
+// fans and switches by its prefix). The provider's discovered device on the same entity is the same device under
+// another name: what the reading says is her deed's there too (waiting).
+func (h *Home) slotWaiting(entity string) bool {
+	for k := range h.pend {
+		id, _, _ := strings.Cut(k, ".")
+		e := h.W.Entries[id]
+		if e == nil || e.Attrs["uid"] != "" { // a discovered entry is waiting's own
+			continue
+		}
+		if e.Attrs["entity"] == entity {
+			return true
+		}
+		if p := e.Attrs["prefix"]; p != "" && (strings.HasPrefix(entity, "fan."+p+"_") || strings.HasPrefix(entity, "switch."+p+"_")) {
+			return true
+		}
+	}
+	return false
 }
 
 // FeedDown: Home Assistant is unreachable; nothing can be read until the next Ingest.

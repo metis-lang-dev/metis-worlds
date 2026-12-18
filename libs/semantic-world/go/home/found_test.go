@@ -919,3 +919,49 @@ func TestALevelSaidFromWhereItIs(t *testing.T) {
 		t.Errorf("CONTROL: at its top, more: %+v %+v", o, l)
 	}
 }
+
+// One device, two names: her map's slot and the provider's discovered device read the same entity. Her command on
+// the slot is hers on the discovered one too: its reading is no one else's change (revisor's Pascal check,
+// 2026-12-18: her own ON of the living room unit was noticed as "Someone turned it on", the discovered twin having no
+// command of its own waiting). A light (its entity) and a unit (its prefix's fans) alike. CONTROL: a change with no
+// command of hers on either name is still someone else's.
+func TestHerCommandOnTheMapsSlotIsHersOnItsTwin(t *testing.T) {
+	m, err := LoadMap("../testdata/home.wired.map.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := New(m, DefaultParams)
+	if err := h.B.Join(frame()); err != nil {
+		t.Fatal(err)
+	}
+	onoff := map[string]map[string]string{"power": {"off": "off", "*": "on"}}
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(Discovered{Source: "p", Rooms: []DRoom{{UID: "a1", Name: "Lab"}},
+		Devices: []DDevice{{UID: "d1", Name: "Lab lamp", Room: "a1", Kind: "light", Entity: "light.lab", Can: []string{"power"}, Read: onoff},
+			{UID: "d2", Name: "Lab unit", Room: "a1", Kind: "fan", Entity: "fan.lab_supply_fan", Can: []string{"power"}, Read: onoff}}})})
+	for _, e := range []string{"light.lab", "fan.lab_supply_fan", "fan.lab_extract_fan"} {
+		apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st(e, "off"))})
+	}
+	apply(t, h, Event{At: 3, Kind: "settle"})
+	said := func(at float64) (out []string) {
+		for _, o := range apply(t, h, Event{At: at, Kind: "settle"}).Occurred {
+			out = append(out, o.What+" "+o.Subject.Device)
+		}
+		return out
+	}
+	for _, id := range []string{"l3", "u2"} { // her commands, on the map's names
+		apply(t, h, Event{At: 4, Seq: 9, Kind: "command", ID: id, Var: "power", Value: "on"})
+	}
+	for _, e := range []string{"light.lab", "fan.lab_supply_fan", "fan.lab_extract_fan"} {
+		apply(t, h, Event{At: 5, Kind: "ha_state", HA: ptr(st(e, "on"))})
+	}
+	if got := said(6); len(got) != 0 {
+		t.Errorf("her own commands noticed as someone else's: %v", got)
+	}
+	// CONTROL: switched off with no command of hers
+	for _, e := range []string{"light.lab", "fan.lab_supply_fan", "fan.lab_extract_fan"} {
+		apply(t, h, Event{At: 60, Kind: "ha_state", HA: ptr(st(e, "off"))})
+	}
+	if got := said(61); len(got) != 2 {
+		t.Errorf("CONTROL: someone else's change not noticed: %v", got)
+	}
+}
