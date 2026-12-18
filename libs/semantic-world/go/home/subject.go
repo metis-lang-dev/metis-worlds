@@ -269,6 +269,35 @@ func pluralOf(w string) string {
 	return w + "s"
 }
 
+// onlyOfKind: the home's only device of a kind, when NAME calls it by its kind: the kind's word alone ("the alarm")
+// or followed by one word that calls nothing here ("the alarm system"); KIND, when given, is that kind. "" when the
+// home has none or several of it, or the name says more (a room's: "the garage alarm" is not the house alarm).
+func (h *Home) onlyOfKind(name, kind string) string {
+	bare, _ := withoutArticle(name)
+	q := said(bare)
+	if len(q) == 0 {
+		return ""
+	}
+	byKind := map[string][]string{}
+	for _, id := range h.inOrder() {
+		if e := h.W.Entries[id]; isDevice(e) {
+			byKind[e.Attrs["class"]] = append(byKind[e.Attrs["class"]], id)
+		}
+	}
+	for c, ids := range byKind {
+		word := strings.ReplaceAll(c, "_", " ")
+		rest, ok := strings.CutPrefix(q[0], word)
+		if !ok || len(ids) != 1 || (kind != "" && kind != c) {
+			continue
+		}
+		rest = strings.TrimSpace(rest)
+		if rest == "" || (q[0][len(word)] == ' ' && !strings.Contains(rest, " ") && len(h.calls(rest, func(*sw.Entry) bool { return true })) == 0) {
+			return ids[0]
+		}
+	}
+	return ""
+}
+
 // pluralRoom: the room and the kind a kind's plural calls all of ("kitchen lights": the kitchen, light); "" when
 // NAME is no such plural (a plural is one room's things of one kind: pluralsFor).
 func (h *Home) pluralRoom(name string) (room, kind string) {
@@ -370,13 +399,17 @@ func (h *Home) resolve(s Selection) Framed {
 			// a kind's plural ("the living room lights") is the room's devices of that kind: the room, narrowed to
 			// the kind (claudia's live suite, 2026-12-16: "make the living room lights brighter" named nothing)
 			room, kind := h.pluralRoom(s.Device)
-			if room == "" || (s.Kind != "" && s.Kind != kind) {
+			if room != "" && (s.Kind == "" || s.Kind == kind) {
+				s.Kind = kind
+				out.Scope, out.Name = "room", w.Entries[room].Attrs["handle"]
+				within[room] = true
+				break
+			}
+			// the home's only device of a kind is called by the kind ("disarm the alarm system": the house alarm,
+			// the live suite's alarm1b)
+			if id = h.onlyOfKind(s.Device, s.Kind); id == "" {
 				return out
 			}
-			s.Kind = kind
-			out.Scope, out.Name = "room", w.Entries[room].Attrs["handle"]
-			within[room] = true
-			break
 		}
 		e := w.Entries[id]
 		out.Scope, out.Name = "device", e.Attrs["handle"]

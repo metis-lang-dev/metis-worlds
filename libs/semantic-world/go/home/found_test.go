@@ -840,3 +840,43 @@ func TestADevicesMeasureIsItsRoomsReadingWhereItHasNoSensor(t *testing.T) {
 		t.Error("CONTROL: the kitchen, with neither, has a temperature")
 	}
 }
+
+// The home's only device of a kind is called by the kind: "disarm the alarm system" is the house alarm (claudia's live
+// suite, 2026-12-16, alarm1b: it named nothing, and the person was told there is no such thing here). The kind's word
+// alone, or with one word that calls nothing here. CONTROLS: a word that calls something (a room's: "the garage
+// alarm" with a garage) names nothing; another kind given names nothing; with two alarms the kind names neither.
+func TestTheHomesOnlyDeviceOfAKindIsCalledByIt(t *testing.T) {
+	armed := map[string]map[string]string{"power": {"disarmed": "off", "*": "on"}}
+	home := func(alarms int) *Home {
+		h := found(t)
+		d := Discovered{Source: "ha", Rooms: []DRoom{{UID: "a1", Name: "Hall"}, {UID: "a2", Name: "Garage"}},
+			Devices: []DDevice{{UID: "p1", Name: "House alarm", Room: "a1", Kind: "alarm", Entity: "alarm_control_panel.house", Can: []string{"power"}, Read: armed},
+				{UID: "l1", Name: "Hall lamp", Room: "a1", Kind: "light", Entity: "light.hall", Can: []string{"power"},
+					Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}}}}
+		if alarms == 2 {
+			d.Devices = append(d.Devices, DDevice{UID: "p2", Name: "Shed alarm", Room: "a2", Kind: "alarm", Entity: "alarm_control_panel.shed", Can: []string{"power"}, Read: armed})
+		}
+		apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(d)})
+		return h
+	}
+	one, two := home(1), home(2)
+	for i, c := range []struct {
+		h    *Home
+		sel  Selection
+		want []string
+	}{
+		{one, Selection{Device: "the alarm system", Kind: "alarm"}, []string{"hall_house_alarm"}},
+		{one, Selection{Device: "alarm system"}, []string{"hall_house_alarm"}},
+		{one, Selection{Device: "the alarm"}, []string{"hall_house_alarm"}},
+		{one, Selection{Device: "the garage alarm"}, nil},                // CONTROL: the garage is a room here
+		{one, Selection{Device: "the alarm system", Kind: "light"}, nil}, // CONTROL: another kind
+		{one, Selection{Device: "the alarm system panel"}, nil},          // CONTROL: more than one word more
+		{two, Selection{Device: "the alarm system"}, nil},                // CONTROL: two alarms
+	} {
+		sel := c.sel
+		f := apply(t, c.h, Event{At: float64(10 + i), Kind: "focus", Member: "home", Sel: &sel})
+		if !slices.Equal(f.Subject.Members, c.want) {
+			t.Errorf("%d %+v: %v, want %v", i, c.sel, f.Subject.Members, c.want)
+		}
+	}
+}
