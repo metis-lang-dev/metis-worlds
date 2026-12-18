@@ -105,7 +105,7 @@ type Params struct {
 }
 
 // DefaultParams are the deployment's.
-var DefaultParams = Params{R: 0.98, Mix: 0.5, Grace: 15, Half: 1800, OnLogit: sw.LMax, Vacate: 600,
+var DefaultParams = Params{R: 0.99, Mix: 0.5, Grace: 15, Half: 1800, OnLogit: sw.LMax, Vacate: 600,
 	TempR: 0.09, TempQ: 0.0005, OutQ: 0.002, Gate: 4, Warmup: 120, Untrack: 1.5, RhR: 4, RhQ: 0.01}
 
 // HAState is a Home Assistant state object (REST /api/states, the websocket's new_state).

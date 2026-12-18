@@ -273,3 +273,40 @@ func TestPowerPortsPerKind(t *testing.T) {
 		t.Fatalf("u1 has no reading: %v", got)
 	}
 }
+
+// A change read once from the device is what it is: out of the band her rules keep for a command not yet read back.
+// Revisor's Pascal check (2026-12-18): a unit stopped from outside was read once, "stopped (likely, sensor)" at 0.944,
+// so power(unconfirmed) held for ten minutes, until a routine's ON was refused as "not confirmed its last switch".
+// Each kind's power the same (a light, a unit of two fans read one by one). CONTROL: her own command is unconfirmed
+// until it is read back, and its reading makes it sure (TestPowerPortsPerKind keeps the first half).
+func TestAChangeReadOnceIsNoUnconfirmedSwitch(t *testing.T) {
+	h := wired(t)
+	h.B.Join(&sw.Manifest{Name: "air", Levels: map[string]sw.LevelSpec{"power": {
+		From: map[string]string{"belief": "unit_on"}, At: []float64{0.05, 0.95}, Names: []string{"off", "unconfirmed", "on"}}}})
+	for _, e := range []string{"fan.lab_supply_fan", "fan.lab_extract_fan", "light.lab"} {
+		h.Ingest(st(e, "on"), 1)
+	}
+	h.Settle(1)
+	for _, e := range []string{"fan.lab_supply_fan", "fan.lab_extract_fan", "light.lab"} { // switched off by hand
+		h.Ingest(st(e, "off"), 100)
+	}
+	h.Settle(100)
+	if got := h.B.LevelAtoms("air"); !got["power(off,u2)"] || got["power(unconfirmed,u2)"] {
+		t.Errorf("a unit stopped from outside, read once: %v (P(off) %.3f)", got, h.W.Var("u2", "power").P("off"))
+	}
+	for _, id := range []string{"u2", "l3"} {
+		if p := h.W.Var(id, "power").P("off"); p < 0.95 {
+			t.Errorf("%s read off once: P(off) %.3f, not sure", id, p)
+		}
+	}
+	// CONTROL: her command, unconfirmed until read back; read back, sure
+	h.Command("u2", "power", "on", 200)
+	if got := h.B.LevelAtoms("air"); !got["power(unconfirmed,u2)"] {
+		t.Errorf("CONTROL: her command not unconfirmed before its reading: %v", got)
+	}
+	h.Ingest(st("fan.lab_supply_fan", "on"), 201)
+	h.Settle(201)
+	if got := h.B.LevelAtoms("air"); !got["power(on,u2)"] {
+		t.Errorf("CONTROL: her command read back not on: %v (P(on) %.3f)", got, h.W.Var("u2", "power").P("on"))
+	}
+}
