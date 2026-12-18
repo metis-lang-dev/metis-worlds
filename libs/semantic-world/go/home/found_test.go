@@ -880,3 +880,42 @@ func TestTheHomesOnlyDeviceOfAKindIsCalledByIt(t *testing.T) {
 		}
 	}
 }
+
+// A level said from where it is now ("make the kitchen light brighter": the live suite's glow1, 2026-12-16, had no
+// value to give): "more" and "less" move a fifth of its range, "+N" and "-N" its own units, "+N%" of its range, all
+// clamped to its bounds. CONTROLS: at its top, "more" is already so; a level not read yet takes none (unfit); an
+// absolute value is itself.
+func TestALevelSaidFromWhereItIs(t *testing.T) {
+	h := found(t)
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	at := 2.0
+	set := func(value string) ([]Order, []Left) {
+		at++
+		apply(t, h, Event{At: at, Kind: "focus", Member: "home", Sel: &Selection{Device: "ground_kitchen_ceiling_light"}, Var: "brightness", Value: value})
+		out := apply(t, h, Event{At: at, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
+		return out.Orders, out.Left
+	}
+	read := func(pct float64) {
+		at += DefaultParams.Grace + 1 // past the last order's grace: the reading is what it is
+		r := st("light.kitchen_ceiling", "on", "brightness_pct", pct)
+		r.Updated = at // a reading of its own (the same state again is no news)
+		apply(t, h, Event{At: at, Kind: "ha_state", HA: &r})
+	}
+	if o, l := set("more"); len(o) != 0 || !reflect.DeepEqual(l, []Left{{"ground_kitchen_ceiling_light", "unreachable"}}) && !reflect.DeepEqual(l, []Left{{"ground_kitchen_ceiling_light", "unfit"}}) {
+		t.Errorf("CONTROL: not read yet, more: %+v %+v", o, l)
+	}
+	for _, c := range []struct {
+		now   float64
+		value string
+		want  string
+	}{{40, "more", "60"}, {40, "less", "20"}, {40, "+10", "50"}, {40, "-50%", "0"}, {90, "more", "100"}, {40, "75", "75"}} {
+		read(c.now)
+		if o, l := set(c.value); len(o) != 1 || o[0].Value != c.want {
+			t.Errorf("at %v, %q: %+v %+v, want %s", c.now, c.value, o, l, c.want)
+		}
+	}
+	read(100)
+	if o, l := set("more"); len(o) != 0 || !reflect.DeepEqual(l, []Left{{"ground_kitchen_ceiling_light", "already"}}) {
+		t.Errorf("CONTROL: at its top, more: %+v %+v", o, l)
+	}
+}

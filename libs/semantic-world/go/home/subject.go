@@ -395,6 +395,9 @@ func (h *Home) resolve(s Selection) Framed {
 	switch {
 	case s.Device != "":
 		id := h.find(s.Device, thing)
+		if id != "" && s.Kind != "" && s.Kind != w.Entries[id].Attrs["class"] && h.find(s.Device, class(classRoom)) != "" {
+			id = "" // a room's name that also calls its only device of another kind: the room, of the kind asked
+		}
 		if id == "" {
 			// a kind's plural ("the living room lights") is the room's devices of that kind: the room, narrowed to
 			// the kind (claudia's live suite, 2026-12-16: "make the living room lights brighter" named nothing)
@@ -403,6 +406,12 @@ func (h *Home) resolve(s Selection) Framed {
 				s.Kind = kind
 				out.Scope, out.Name = "room", w.Entries[room].Attrs["handle"]
 				within[room] = true
+				break
+			}
+			// a room named where a device is ("device": "living room", kind light): the room, narrowed to the kind
+			if rid := h.find(s.Device, class(classRoom)); rid != "" {
+				out.Scope, out.Name = "room", w.Entries[rid].Attrs["handle"]
+				within[rid] = true
 				break
 			}
 			// the home's only device of a kind is called by the kind ("disarm the alarm system": the house alarm,
@@ -504,12 +513,79 @@ func (h *Home) target(e *sw.Entry, act, what, value string) (variable, val strin
 		}
 	}
 	if b, ok := levels[what]; ok {
-		return what, stepped(b, value), true
+		return what, stepped(b, h.relative(e, what, b, value)), true
 	}
 	if _, ok := modes[what]; ok {
 		return what, value, true
 	}
 	return "", "", false
+}
+
+// relative: a set's VALUE said from where E's level is now, as the level it comes to: "more" or "less" (brighter,
+// dimmer, warmer: a fifth of its range, or its next value when it takes few), "+N" or "-N" in its own units, "+N%"
+// or "-N%" of its range; clamped to its bounds. Any other value is itself. A level not read yet takes no relative
+// value ("": nothing fits; claudia's live suite, 2026-12-16: "make the living room lights brighter" had no value).
+func (h *Home) relative(e *sw.Entry, variable string, b Bounds, value string) string {
+	v := strings.ToLower(strings.TrimSpace(value))
+	sign, amount := 0.0, ""
+	switch {
+	case v == "more" || v == "up" || v == "higher":
+		sign = 1
+	case v == "less" || v == "down" || v == "lower":
+		sign = -1
+	case strings.HasPrefix(v, "+"):
+		sign, amount = 1, strings.TrimSpace(v[1:])
+	case strings.HasPrefix(v, "-") && len(v) > 1:
+		if _, err := strconv.ParseFloat(v, 64); err == nil && b.Min != nil && *b.Min < 0 {
+			return value // a negative level, said as itself (a level that goes below zero)
+		}
+		sign, amount = -1, strings.TrimSpace(v[1:])
+	default:
+		return value
+	}
+	cur := e.Vars[variable]
+	if cur == nil || cur.Kind != sw.VCat || cur.Unsure || cur.Src.Kind == "prior" {
+		return ""
+	}
+	top, _ := cur.Top()
+	z, err := strconv.ParseFloat(strings.TrimSpace(top), 64)
+	if err != nil {
+		return ""
+	}
+	var to float64
+	switch {
+	case amount == "" && len(b.Takes) > 1: // its next value that way
+		to = z
+		for _, x := range b.Takes {
+			if (sign > 0 && x > z && (to == z || x < to)) || (sign < 0 && x < z && (to == z || x > to)) {
+				to = x
+			}
+		}
+	case amount == "":
+		if b.Min == nil || b.Max == nil {
+			return ""
+		}
+		to = z + sign*(*b.Max-*b.Min)/5
+	case strings.HasSuffix(amount, "%"):
+		n, err := strconv.ParseFloat(strings.TrimSuffix(amount, "%"), 64)
+		if err != nil || b.Min == nil || b.Max == nil {
+			return ""
+		}
+		to = z + sign*n*(*b.Max-*b.Min)/100
+	default:
+		n, err := strconv.ParseFloat(amount, 64)
+		if err != nil {
+			return ""
+		}
+		to = z + sign*n
+	}
+	if b.Min != nil && to < *b.Min {
+		to = *b.Min
+	}
+	if b.Max != nil && to > *b.Max {
+		to = *b.Max
+	}
+	return strconv.FormatFloat(math.Round(to*100)/100, 'f', -1, 64)
 }
 
 func within(b Bounds, value string) bool {

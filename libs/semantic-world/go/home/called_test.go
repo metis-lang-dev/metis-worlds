@@ -78,6 +78,8 @@ func TestAPluralNamesTheRoomsDevicesOfItsKind(t *testing.T) {
 		{Selection{Device: "kitchen lights", Kind: "switch"}, nil, "none"}, // CONTROL: another kind
 		{Selection{Device: "kitchen light"}, nil, "none"},                  // CONTROL: two of them, the singular
 		{Selection{Device: "kitchen players"}, nil, "none"},                // CONTROL: none of the kind there
+		{Selection{Device: "the kitchen", Kind: "light"}, []string{"ground_kitchen_ceiling_light", "ground_kitchen_counter_lamp"}, "room"},
+		{Selection{Device: "the garage", Kind: "light"}, nil, "none"}, // CONTROL: no garage
 	} {
 		sel := c.sel
 		f := apply(t, h, Event{At: float64(10 + i), Kind: "focus", Member: "home", Sel: &sel})
