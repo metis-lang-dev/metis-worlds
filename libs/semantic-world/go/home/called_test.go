@@ -59,3 +59,30 @@ func TestTheNamesARoomsLightsAreCalledBy(t *testing.T) {
 		t.Fatalf("all but an unknown: %+v", f.Subject)
 	}
 }
+
+// A kind's plural as the device a request names ("make the living room lights brighter", claudia's live suite
+// 2026-12-16: it named nothing, and her request was refused) is the room's devices of that kind, the room narrowed to
+// the kind. CONTROLS: a kind given that is not the plural's names nothing; an ambiguous singular and a plural of a
+// kind the room lacks name nothing; a device by its own name is still that device alone.
+func TestAPluralNamesTheRoomsDevicesOfItsKind(t *testing.T) {
+	h := found(t)
+	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(house())})
+	for i, c := range []struct {
+		sel   Selection
+		want  []string
+		scope string
+	}{
+		{Selection{Device: "the kitchen lights"}, []string{"ground_kitchen_ceiling_light", "ground_kitchen_counter_lamp"}, "room"},
+		{Selection{Device: "living room lights", Kind: "light"}, []string{"ground_living_room_light"}, "device"}, // its one light: found by name
+		{Selection{Device: "the counter lamp"}, []string{"ground_kitchen_counter_lamp"}, "device"},
+		{Selection{Device: "kitchen lights", Kind: "switch"}, nil, "none"}, // CONTROL: another kind
+		{Selection{Device: "kitchen light"}, nil, "none"},                  // CONTROL: two of them, the singular
+		{Selection{Device: "kitchen players"}, nil, "none"},                // CONTROL: none of the kind there
+	} {
+		sel := c.sel
+		f := apply(t, h, Event{At: float64(10 + i), Kind: "focus", Member: "home", Sel: &sel})
+		if !slices.Equal(f.Subject.Members, c.want) || f.Subject.Scope != c.scope {
+			t.Errorf("%+v: %v (%s), want %v (%s)", c.sel, f.Subject.Members, f.Subject.Scope, c.want, c.scope)
+		}
+	}
+}

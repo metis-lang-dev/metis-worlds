@@ -269,6 +269,22 @@ func pluralOf(w string) string {
 	return w + "s"
 }
 
+// pluralRoom: the room and the kind a kind's plural calls all of ("kitchen lights": the kitchen, light); "" when
+// NAME is no such plural (a plural is one room's things of one kind: pluralsFor).
+func (h *Home) pluralRoom(name string) (room, kind string) {
+	hit, all := h.callsAll(name, isDevice)
+	if !all || len(hit) == 0 {
+		return "", ""
+	}
+	first := h.W.Entries[hit[0]]
+	for _, id := range hit[1:] {
+		if e := h.W.Entries[id]; e.In != first.In || e.Attrs["class"] != first.Attrs["class"] {
+			return "", ""
+		}
+	}
+	return first.In, first.Attrs["class"]
+}
+
 // pluralsFor: what every thing of a device's kind in its room is called by together: the room's words and the
 // kind's plural ("kitchen lights").
 func (h *Home) pluralsFor(e *sw.Entry) []string {
@@ -351,7 +367,16 @@ func (h *Home) resolve(s Selection) Framed {
 	case s.Device != "":
 		id := h.find(s.Device, thing)
 		if id == "" {
-			return out
+			// a kind's plural ("the living room lights") is the room's devices of that kind: the room, narrowed to
+			// the kind (claudia's live suite, 2026-12-16: "make the living room lights brighter" named nothing)
+			room, kind := h.pluralRoom(s.Device)
+			if room == "" || (s.Kind != "" && s.Kind != kind) {
+				return out
+			}
+			s.Kind = kind
+			out.Scope, out.Name = "room", w.Entries[room].Attrs["handle"]
+			within[room] = true
+			break
 		}
 		e := w.Entries[id]
 		out.Scope, out.Name = "device", e.Attrs["handle"]
