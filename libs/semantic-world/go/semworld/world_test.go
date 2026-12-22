@@ -114,11 +114,11 @@ func TestReportAndConclude(t *testing.T) {
 	if _, err := w.Report("assistant", "u1", "power", "on", 0, "", 0); err == nil {
 		t.Fatal("the assistant's own words are refused")
 	}
-	if ok, _ := w.Report("pascal", "u1", "power", "on", 0, "utt-1", 1); !ok || w.Var("u1", "power").P("on") != 0.7 {
+	if ok, _ := w.Report("ada", "u1", "power", "on", 0, "utt-1", 1); !ok || w.Var("u1", "power").P("on") != 0.7 {
 		t.Fatalf("a person's word is weak evidence: %v", w.Var("u1", "power").Cat)
 	}
 	w.ObserveCat("u1", "power", "off", 0.999, 0.5, Source{Kind: "sensor"}, 2)
-	if ok, _ := w.Report("pascal", "u1", "power", "on", 0, "utt-2", 3); ok || len(w.Surprises) != 1 || w.Surprises[0].Kind != "evidential" {
+	if ok, _ := w.Report("ada", "u1", "power", "on", 0, "utt-2", 3); ok || len(w.Surprises) != 1 || w.Surprises[0].Kind != "evidential" {
 		t.Fatalf("a word against a sure fresh sensor is a surprise, not evidence: %v", w.Surprises)
 	}
 	if !w.Conclude("comfort", "advise_heater(r1)", true, "cold_heater", 4) || w.Conclude("comfort", "advise_heater(r1)", true, "cold_heater", 5) {

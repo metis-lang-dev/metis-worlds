@@ -16,42 +16,23 @@ jobs:
         run: |
           python -m pip install -q -e libs/semantic-world pytest
           python -m pytest -q libs/semantic-world/tests
-  # semantic-world's Go (go/: the world, home, place): its tests, and place's closures against the ontology's (nina-mapper
-  # s-e5c5ec2d slice 3: a map's segment graph as an instance of nina-narratives behavior/wayfinding, metisc's lies_in and
-  # placed_in equal to Go's), metisc built here
+  # semantic-world's Go (go/: the neutral world, semworld): its tests and the guard that it stays neutral. The home,
+  # building maps and the replay tool are Nina's, in nina-ai-dev/nina-home since nina-split step 8 (2026-12-22), and
+  # place's closures against the wayfinding ontology are tested there.
   semantic-world-go:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           path: metis-worlds
-      - uses: actions/checkout@v4
-        with:
-          repository: metis-lang-dev/metis-lang
-          ref: master
-          path: metis-lang
-      - uses: actions/checkout@v4
-        with:
-          repository: nina-ai-dev/nina-narratives
-          path: nina-narratives
-          sparse-checkout: ontology/behavior/wayfinding
       - uses: actions/setup-go@v5
         with:
           go-version-file: metis-worlds/libs/semantic-world/go/go.mod
-      - name: metisc
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ocaml-nox
-          make -C metis-lang metisc
-      - name: go test (place's closures against metisc)
+      - name: go test
         working-directory: metis-worlds/libs/semantic-world/go
-        env:
-          METISC: ${{ github.workspace }}/metis-lang/src/metisc
-          NINA_WAYFINDING: ${{ github.workspace }}/nina-narratives/ontology/behavior/wayfinding/wayfinding.llp
         run: |
           go vet ./...
           go test ./...
-          go test -v -run TestSameClosuresAsTheOntology ./place | grep -E '^(---|ok)'   # ran, not skipped
-          ! go test -v -run TestSameClosuresAsTheOntology ./place | grep -q SKIP
   # road/tests (road-sync s-4169b42d): the exerciser, the packages' cases and traces against metisc, and the road tree under
   # Live's latch (test_road_sync), with the public siblings at their heads: metispy as metis-catalog's job installs it,
   # metis-agent --no-deps (road_tree needs no model), metisc built here.

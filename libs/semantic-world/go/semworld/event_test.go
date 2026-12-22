@@ -12,7 +12,7 @@ import (
 func TestEveryLogLineComesBackTheSameThroughDecodeAndEncode(t *testing.T) {
 	ext := map[string]bool{}
 	for _, file := range []string{"shape-ha.jsonl", "shape-reading.jsonl", "shape-found.jsonl"} {
-		f, err := os.Open("../home/testdata/" + file)
+		f, err := os.Open("testdata/" + file) // the event shapes (home's, before it moved to nina-home in nina-split step 8)
 		if err != nil {
 			t.Fatal(err)
 		}

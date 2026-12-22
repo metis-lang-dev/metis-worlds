@@ -183,16 +183,18 @@ of it.
 
 ```
 go/semworld/   bayes.go (shared core, parity) core.go (query API, Update, Relax, Gauss) world.go ports.go project.go store.go
-go/home/       the home adapter + tests
-go/cmd/semworld-replay/   a scripted day → env lines, members' do-lines and beats, surprises (-door: the stream door's JSON)
-go/testdata/   bayes_cases.json + gen_bayes_cases.py, home.map.json (copy of metis-worlds/home), home.wired.map.json, comfort.domain.yaml, home.replay.jsonl
+go/testdata/   bayes_cases.json + gen_bayes_cases.py, comfort.domain.yaml
+go/semworld/testdata/   the event shapes (Home Assistant states, readings, found devices) that Decode reads
+
+The home adapter (home/), building maps (place/) and the replay tool (cmd/semworld-replay) are Nina's: they moved to
+github.com/nina-ai-dev/nina-home with their history (nina-split step 8, 2026-12-22). semworld knows no household.
 ```
 
 To run the tests and a replay:
 
 ```
 cd libs/semantic-world/go && go test ./...
-go run ./cmd/semworld-replay -member comfort=testdata/comfort.domain.yaml testdata/home.replay.jsonl
+# a replay of a home's day: nina-home's cmd/semworld-replay
 ```
 
 ## 6. Parity with the Python
