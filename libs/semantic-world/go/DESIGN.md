@@ -1,22 +1,22 @@
 # semantic-world/go: the semantic world as a blackboard
 
-The home's shared world model. Three kinds of writer fold evidence into one world:
+A shared world model as a blackboard. Three kinds of writer fold evidence into one world:
 
-- the sensors: Home Assistant's states, the radar, the thermometers;
+- the sensors, through a domain's adapter (its readings);
 - Metis: its conclusions;
 - the conversation: a person's word.
 
-Metis reads the world through its standard quantised ports. The LLM reads the same beliefs as keyed lines. The
-generic core (`semworld`) knows no household. The home (`home`) is the first adapter, and road and grid adapters
-can sit on the same API later.
+Metis reads the world through its standard quantised ports. The LLM reads the same beliefs as keyed lines. This
+module (`semworld`) is the generic core and knows no domain. A domain brings its adapter: Nina's home is one, in
+github.com/nina-ai-dev/nina-home (`home/`, with its own `home/DESIGN.md`), and a road or a cabin can sit on the same
+API.
 
 ```
- HA websocket ──Ingest──►┐                       ┌──► Board.Lines(member)  do-lines: +presence(vacant, r2) 1
+ readings ──────Take────►┐                       ┌──► Board.Lines(member)  do-lines: +presence(vacant, r2) 1
  host commands ─Command─►│                       │    Board.Wake(member)   spec 15 rule 1 + rule 3
  a person ──────Report──►│  World (blackboard)   ├──► Board.Weight(port)   metis_rt_bind_weight
  Metis ─────────Conclude►│  entries → vars       │
  time ──────────Settle──►┘  belief + src + c     └──► Project(world)       env / reasoning lines (FSTTM door)
-                                                      Home.State()         metis-home's HomeState families
 ```
 
 ## 1. The world (`semworld/world.go`)
@@ -40,7 +40,7 @@ Every variable carries the following fields:
 - `unsure`: no evidence can reach it now, because a device is unavailable or the feed is down.
 
 The location belief of things over places (`Doc`: `Seen`, `Missed`, `Predict`, `Walk`) is the shared bayes core.
-It is held to the Python by parity (section 6) and kept for the room, grid and road adapters.
+It is held to the Python by parity (section 5) and kept for the room, grid and road adapters.
 
 **The writers' rules:**
 
@@ -68,7 +68,7 @@ It is held to the Python by parity (section 6) and kept for the room, grid and r
   - A Metis conclusion is kept on the member's own entry (`metis.<member>`). It is never fused into a sensed
     variable, because a conclusion drawn from the world is not new evidence about it (no double counting).
   - The LLM reads conclusions as REASONING lines. A member reads another's conclusions through a port an adapter
-    offers over them; that is not built yet, see section 7.
+    offers over them; that is not built yet (the integration steps: nina-home `home/DESIGN.md` §6).
 
 **Surprises.** The world records evidence of surprises, never responses to them:
 
@@ -94,20 +94,8 @@ levels: {presence: {from: {belief: present}, at: [0.3, 0.7], names: [vacant, uns
          outside: {from: {belief: out_cold}, at: [0.5], names: [mild_out, cold_out]}}
 ```
 
-The program then reads the levels only: `$presence(vacant, R)`, `$chill(cold, R)`. The home's ports are listed
-below.
-
-| port | keys | p |
-|---|---|---|
-| `present(R)` | rooms with a radar | P(someone there) |
-| `someone_home()` | if any radar | 1 − Π(1 − p_r) |
-| `on(D)` | lights, units, TVs in HA | P(power = on) |
-| `reachable(D)` | the same | P(it answers) |
-| `preset(U, M)`, `one: M` | units × modes | P(mode) |
-| `cold(R)`, `warm(R)` | rooms with a thermometer | P(T ≤ room_cold_c), P(T ≥ room_warm_c), from the Kalman estimate |
-| `humid(R)` | the same | P(RH ≥ humid_pct) |
-| `out_cold(U)` | units | P(outside ≤ outside_cold_c), only from readings taken after the unit ran `warmup` s |
-| `day()` | | P(sun up) |
+The program then reads the levels only: `$presence(vacant, R)`, `$chill(cold, R)`. The ports are the adapter's
+(the home's: nina-home `home/DESIGN.md` §1).
 
 **The Board** serves the ports to members:
 
@@ -150,36 +138,11 @@ in metis-agent. If a public wrapper is wanted later, the set to re-export is `Lo
 - a coarse age;
 - "no fresh reading possible" when the variable is unsure.
 
-A member's conclusions project as REASONING lines (`comfort holds advise_heater(r2) (rule cold_heater)`). A device
-not in HA says so once (`living room light: not in Home Assistant yet`), and an unsensed room says nothing. This
-replaces fsttm-hass's raw entity dump with the same beliefs Metis reads, so the dialog and the rules cannot
-disagree about the house.
+A member's conclusions project as REASONING lines (`comfort holds advise_heater(r2) (rule cold_heater)`). What an
+adapter does not know says so once in its words, and an unsensed place says nothing. The dialog reads the same beliefs
+Metis reads, so the dialog and the rules cannot disagree about the world.
 
-## 4. The sensor face (`home/home.go`)
-
-| call | when |
-|---|---|
-| `Ingest(HAState, now)` | for every state of the initial `get_states`, then every `state_changed` `new_state` |
-| `FeedDown(now)` | when the websocket drops |
-| `Command(id, var, value, now)` | when the host sends a command (metis-home's `Do`, a tool call) |
-| `Settle(now)` | once a beat |
-| `Lines(now)`, `State()`, `B.*` | the readers |
-
-Each `Ingest` is routed by entity id through a table built from home.map.json:
-
-- **Fans:** a unit runs if either fan is on, and its preset comes from the supply fan.
-- **Radar:** "on" is believed at once. "off" lowers presence linearly in log-odds, from sure to 0.3 over
-  `vacant_after_s`, and only while the feed is up.
-- **Thermometers:** each reading goes into the Kalman filter, which refuses outliers beyond 4 sd.
-- **Prana outside temperature:** a reading is folded in only if it was taken after the unit had run `warmup`
-  (120 s). Readings taken in the warm-up or while the unit is stopped are dropped, because they read the unit and
-  not the weather. That is the 27 °C November reading.
-
-`State()` is metis-home's `HomeState` read from the world: the likeliest values, `ok` = in HA and reachable and the
-feed up, and presence `occupied | empty | ""`. The host's families, timers and edges keep working unchanged on top
-of it.
-
-## 5. Package layout and running
+## 4. Package layout and running
 
 ```
 go/semworld/   bayes.go (shared core, parity) core.go (query API, Update, Relax, Gauss) world.go ports.go project.go store.go
@@ -197,7 +160,7 @@ cd libs/semantic-world/go && go test ./...
 # a replay of a home's day: nina-home's cmd/semworld-replay
 ```
 
-## 6. Parity with the Python
+## 5. Parity with the Python
 
 Parity covers what is shared: `seen`, `missed`, `predict`, `walk` (wander, biased, fractional dt), the alive decay,
 and `exists`.
@@ -210,99 +173,9 @@ and `exists`.
 Not ported yet: `reachable`, `travel`, `interval`, `mass_within` (the road's RSS), `associate`, and the room's
 `bind`. The C++ in road is only the RSS situation layer and stays the road's.
 
-## 7. Integration steps (once the Go HA feed and metis-home's Go host land)
+## 6. The schedule (`semworld/schedule.go`)
 
-1. **The dependency**
-   - metis-agent's `go.mod` requires `github.com/metis-lang-dev/metis-worlds/libs/semantic-world/go`. Until it is
-     tagged, add a `replace` to the checkout `../../metis-worlds/libs/semantic-world/go`. The NUC has it at
-     `~/metis/metis-worlds`.
-2. **One world per process, in metis-home**
-   - `m, _ := home.LoadMap(host.HomeMapPath(root)); world := home.New(m, home.DefaultParams)`.
-3. **The HA feed becomes the sensor face**
-   - The Go HA feed (the fsttm-hass port) keeps its websocket loop: `get_states`, then `subscribe_events
-     state_changed`.
-   - For each state, call `world.Ingest(home.HAState{EntityID, State, Attributes}, now)`. On a disconnect call
-     `world.FeedDown(now)`.
-   - The feed should live *inside* metis-home, or else metis-home must expose an ingest port. One process then owns
-     the world. Recommended: a goroutine in metis-home.
-4. **metis-home's backend**
-   - Add a `HomeBackend` whose `Read()` maps `world.State()` onto `*HomeState`. The record types are field for
-     field the same; copy them.
-   - Its `Do(kind, role, op, value)` first calls the existing HA REST call, then
-     `world.Command(role, "power"|"preset"|"heater"|"winter", value, now)`.
-   - `HomeHA`'s polling of `/api/states` goes away. Keep `HomeSim` for the goldens.
-5. **The beat**
-   - At each beat call `world.Settle(now)` before `Readings(beat)`.
-   - Then for every package, `lines := world.B.Lines(pkg)`, folded into the sync lines the host already returns
-     from `Tick`.
-   - Bind the weight ports once after `Load` (section 2).
-6. **The manifests**
-   - In metis-worlds/home, declare `beliefs:` and `levels:` in each package's `domain.yaml` (comfort's example is in
-     `testdata/comfort.domain.yaml`).
-   - Call `world.B.Join(semworld.ReadManifest(path, pkg))` at start. A port typo fails the start.
-   - Then migrate rules from the boolean families (`cold_room(R)`) to the levels (`$chill(cold, R)`) one package at
-     a time, on a branch (the user merges), with the goldens updated by the NUC Claude job.
-7. **Metis writes back**
-   - In metis-home's `OnEvent`, write `world.Conclude(pkg, atom, true|false, ruleName, now)` for the outcome preds
-     a package marks as conclusions: the advise_* family now. Their reasoning lines go to 8766 instead of the
-     hand-written `reasoning` text.
-8. **The LLM projection**
-   - metis-home (or the feed) sends `world.Lines(now)` to the stream door at 127.0.0.1:8766 as
-     `{"stream","key","text"}`, the same format `-door` prints, only for keys whose text changed with the age
-     stripped (as `semworld-replay` does).
-   - Then disable fsttm-hass's raw entity dump so there is one source. FSTTM is not edited: the door protocol is
-     unchanged.
-9. **Persons' words** (later)
-   - When the tools port gets a `home_report` intent (or Metis' intent extraction yields "I switched X on"), call
-     `world.Report(person, id, var, value, 0, uttID, now)`, never with the assistant as the person.
-10. **Surprises**
-    - Drain `world.W.Surprises` into the workspace drop that metis-home already writes, as kind
-      `probabilistic` / `evidential` with the key and the reason. Claude refines rules from them on its branch.
-
-## 8. The world as a fold over events (`home/events.go`)
-
-Nina's event log (nina-live) keeps the world's inputs, and the world is rebuilt by applying
-them again. `Event` is the whole input alphabet:
-
-- `ha_state`
-- `feed_down`
-- `command` (the host's prediction, written before the device call)
-- `refused` (the device call failed: the command taken back, the variable as before it)
-- `report`
-- `conclude`
-- `settle`
-
-Each event carries its world time `At`: the world never reads a clock.
-
-- **`Home.Apply(ev) (Out, error)`** folds one event in. Its `Out` holds the outputs, which a replay
-  recomputes and never reads back:
-  - the surprises it raised;
-  - and, for a `settle`, every joined member's beat (`Wake`), its do-lines (`Lines`) and the
-    projected lines.
-
-  Reading the board changes it: `Lines` retracts the previous atoms, and `Wake` records what a
-  member has seen. So a beat's reads belong to the settle. **A host takes its members' lines
-  from `Out` and never calls `Board.Lines` or `Board.Wake` itself.**
-- **`Home.Hash()`** is a checkpoint: a digest of the world, the board (`Board.State()`) and the
-  adapter's own state (the pending commands, the radars, the outside readings). It is a sorted
-  text walk over values, never over pointers, so NaN hashes too.
-- **Determinism:**
-  - The past-grace loop over pending commands now walks sorted keys. In map order, two
-    commands expiring in one beat raised their surprises in a random order.
-  - The remaining map loops write per key and append nothing.
-- **Tests (`home/events_test.go`):**
-  - `TestReplayIsDeterministic`: the test day, applied 30 times, gives the same checkpoint and
-    the same outputs after every event.
-  - `TestSurprisesInOrder`: four commands that expire together give the same surprises in the
-    same order; it fails on the old map loop.
-  - `TestHashFollowsTheWorld`.
-
-Snapshots (a cached world at a seq) come later. Until then a start replays from genesis: a
-day's events are small.
-
-## 9. The schedule (`semworld/schedule.go`)
-
-The world keeps what is due when (nina-live's redesign, W5). A member sets an entry for one of its own handles
+The world keeps what is due when (a home's alarms and timers first). A member sets an entry for one of its own handles
 (`schedule`: owner, slot, subject), and cancels it (`unschedule`). An entry is one of three kinds:
 
 - one-shot at a time;
@@ -319,7 +192,7 @@ that fell due and moved on before its reader beat would be lost as a level.
 **After it fires:**
 
 - A one-shot entry goes.
-- A periodic entry moves to its next time after now. If the home was down across several of its times, it fires
+- A periodic entry moves to its next time after now. If the world was down across several of its times, it fires
   once.
 
 **What it is part of:**
@@ -330,9 +203,9 @@ that fell due and moved on before its reader beat would be lost as a level.
 The world never reads a clock. A replay recomputes the firings but never delivers them again (an `Out` is never
 read back).
 
-## 10. The watches (`semworld/watch.go`)
+## 7. The watches (`semworld/watch.go`)
 
-The schedule's twin (Nina's routines, 2026-12-06). The schedule hands its owner a moment in time; a watch hands
+The schedule's twin (a home's routines first, 2026-12-06). The schedule hands its owner a moment in time; a watch hands
 its owner a moment of change. A member sets a watch for one of its own handles on one variable of the world
 (`watch`: owner, slot, the variable's key), and cancels it (`unwatch`). A watch is one of three kinds:
 
@@ -359,105 +232,13 @@ back, or a lost reading, drops the count (an unsure hold is no hold).
 schedule is. A world with no watch hashes as before. A replay recomputes the firings but never delivers them
 again.
 
-Her own state needs no signal of its own: a failed call is a `strain` event, the strain is a variable of the
-world, and a watch on it is "when her voice goes offline" (`home/watch_test.go`).
+An embedding's own state needs no signal of its own: a failed call is a `strain` event, the strain is a variable of
+the world, and a watch on it is "when the voice goes offline" (nina-home `home/watch_test.go`).
 
-## 11. The discovered home and the subject (`home/found.go`, `home/naming.go`, `home/subject.go`)
+## 8. The neutral event and the domain (`semworld/event.go`)
 
-**Why.** Her rules are compiled once, for every home: no machine she runs on has a compiler, and a home is known
-only when it is discovered. So her rules can name no device, no room and no floor, and a pool of slots (`l1`..`l16`)
-bound at discovery is not a home either: it cannot hold a larger home, and every rule over it is ground once per
-slot. The home is the world's instead, and the rules see it one subject at a time, in closed words. (The whole
-argument, the rules and the closed loop: nina-narratives `methodology/HOME-MODEL.md`.)
-
-**The home as it is found** (`discovered`). A provider (a plugin: Home Assistant's, Tuya's, the ventilation's)
-tells the home it found, each time it looked: its floors, its rooms (each with its presence sensor, its thermometer
-and its hygrometer, those it has), its devices and their settings. A device comes with what it is (`kind`: Home Assistant's entity domain, refined by
-its device class), what it can do (`can`: power, level, mode, motion, halt, playback), how its provider's state is
-read (`read`: per variable, state → value), its levels with their own bounds and its modes with their own options.
-The world keeps each as an entry and declares the variables of what it can do: `reach`; `power` on | off; `motion`
-open | shut; `playback` playing | paused | idle; each level and each mode by its provider's own name; a setting's
-`value`. A level holds the value last read or commanded (an open categorical: no fixed domain). A level that takes
-few values (`takes`: a fan's speeds as percentages) is ordered and predicted at the one nearest the value asked. Nothing is
-numbered and nothing is dropped for want of a slot.
-
-**Identity and handle.** A thing's identity is its provider's (source, uid). Its handle is derived from where it is
-and what it is called (`naming.go`: `upper_bedroom_lamp`; the floor only in a home of more than one), unique across
-every provider, a clash a finding (`_2`). A discovery is reconciled against what the same source said before: a new
-uid is a new entry; a known one keeps its entry, and so its beliefs, its pending commands and its watches, whatever
-was renamed or moved, and takes its new handle; a uid no longer listed is gone. `Out.Found` says the names now and
-what was added, removed and renamed.
-
-**The subject** (`focus`). Whoever brings a matter to the rules says what it is about: a selection in Home
-Assistant's target shape (one device or setting, a room, a floor, the home; narrowed to a kind; with exceptions),
-named by handle or by the words a thing is called by, and, for an act that sets something, what and to which value.
-One subject at a time: it is the home's attention.
-
-**The frame.** What the world believes about the subject, as ordinary belief ports whose keys are closed vocabulary
-only, the world's own (`Kinds`, `Acts`, `Scopes`, `States`), so a package needs nothing in its manifest but the
-`beliefs:` and `levels:` it reads them by:
-
-| port | keys | reads |
-|---|---|---|
-| `subject_scope` | scope (one of) | what the subject is: none (not in this home), device, setting, room, floor, home |
-| `subject_size` | | its devices: 0 none, 0.5 one, 1 many |
-| `subject_holds` | kind | its devices of the kind, likewise |
-| `subject_can` | act | the share of its devices that can take the act |
-| `subject_so` | act | of those, the share already as the act leaves them |
-| `subject_reach` | act | of those, the share that answer |
-| `subject_fits` | act | of those, the share the subject's value fits (their own bounds, their own options) |
-| `subject_is` | state, kind | of its devices of the kind, the share that are on, open, playing, paused |
-| `subject_presence` | | someone is where the subject is |
-| `subject_climate` | cold, warm, humid | one of the rooms where the subject is is so (the home's thresholds, or a person's goal for the room) |
-| `subject_marked` | act | the share of its devices the member marked with the act |
-
-A package quantises them with its own levels (`at: [0.000000001], names: [none, any]`; all of them:
-`at: [0.999999999], names: ["no", "yes"]`: a level's threshold lies inside 0..1) and reads them as any level:
-`$able(any, turn_on)`. The ports have their keys once a home is discovered or a subject is named, so a world with
-neither hashes as it did; they know them while there is a subject. `focus` returns the member's level lines at once; a `settle` keeps
-them current.
-
-**The deed** (`act`). What a rule decided is carried out by the world on the subject: of its devices (narrowed to a
-kind, or to those the member marked), those that can take the act, that answer, that the value fits and that are
-not so already get an order (`Out.Orders`: the entity, its provider, the act, what and the value) and their
-prediction, read back after the grace like any command; the others are left, each with why (`Out.Left`: cannot,
-unreachable, unfit, already). The host hands each order to its provider and says what was left.
-
-**The mark.** What a package remembers about a thing ("I turned this one off") cannot be an atom of its rules,
-which name no thing: it is a fact of the thing, kept in the world as the member's conclusion (`<act>@<entry>`). A
-mark is one of the acts: her own deed on the thing, so its vocabulary is the world's and closed. A deed marks what
-it gave an order, takes a mark off what is now as it leaves it, and can be narrowed to the marked.
-
-**A room's climate** (`home/climate.go`). A discovered room's thermometer and hygrometer are read as a mapped
-room's are: a Gaussian each, wandering between settles, unknown once it has wandered past `Untrack`. `State().Climate`
-has the room by its handle; the frame's `subject_climate` reads the same probabilities as the mapped rooms' `cold`,
-`warm` and `humid` ports (one function, `climate`, for both).
-
-**Occurrences.** The world sees some things happen by itself and says so with their subject (`Out.Occurred`, at a
-settle), once each:
-
-| subject | occurrence | seen by |
-|---|---|---|
-| a room | `vacated`, `entered` | the world's own watches on its presence (a room with a presence sensor) |
-| a room | `got_cold`, `got_warm`, `got_humid` | the world's own threshold watches on its temperature and humidity; the map's threshold pair (`room_cold_c: [19, 20]`) is the band, its middle the level and half its width the hysteresis; one value: ±0.5 °C, ±3 % |
-| a device | `lost`, `back` | a reading that says it does not answer, or answers again, after one that said otherwise (not a watch: unavailable makes every belief of the device unsure, its reach too, and a watch reads nothing unsure) |
-| a device | `turned_on`, `turned_off`, `opened`, `shut`, `played`, `paused`, `stopped` | someone else's change: a reading that differs from the last one read, with no command of hers waiting on the device (on any of it: a player she told to play turns on). A change she ordered is a receipt; the first reading, one after the device was away and one after her command went unconfirmed are no change (what it was is not known then) |
-
-A device's occurrences are seen as the reading comes and said at the next settle: until then they wait, in the hash
-and the snapshot (a further value). The host brings each to the rules as it brings a person's words: focus on its
-subject, then the arrival.
-
-**What it is part of:** the fold (three events), the hash (the entries; the subject only while there is one) and
-the snapshot (the subject a further value). The derived wiring (handle → entry, entity → entry) is rebuilt from the
-entries. `home/found_test.go` holds a day of a discovered home replayed and restored at every cut.
-
-**Not yet:** more than one subject at a time; a person's goal for a discovered room moving its climate watches (the
-frame reads the goal; the watches keep the home's thresholds).
-
-## 12. The neutral event and the domain (`semworld/event.go`, `home/domain.go`)
-
-Nina is split into a common core and two products, a home and a car (nina-split, 2026-12-22). The core holds no
-domain, so the world's input has to come in a form with no domain in it. `semworld.Event` is that form:
+A product's core may hold no domain (Nina's: a home and a car on one core, nina-split 2026-12-22), so the world's
+input comes in a form with no domain in it. `semworld.Event` is that form:
 - **Neutral kinds**: `ApplyNeutral` folds the taste, the schedule, the watches, a person's report, aim and tell, a
   service's state and forget, and a member's conclude on the `World`.
 - **Domain kinds**: everything else goes to a `Domain` (`Take`, `Hash`). That includes `reading`, a source's value
@@ -465,16 +246,12 @@ domain, so the world's input has to come in a form with no domain in it. `semwor
 - **The log line keeps its shape**: a domain's own fields stay in `Ext` under their JSON names. `Decode` and `Encode`
   turn a log line into an event and back unchanged.
 
-The home is one domain. `(*Home).Take` lifts the event into the home's own (`Lift`) and applies it, and its `Out`
-travels in the neutral `Out.Ext`. A Home Assistant state is a reading, so an `ha_state` line from before is read as
-one (`Lifted`) and replays to the same world. The `testdata/shape-*.jsonl` logs pin this, with made-up ids:
-- `shape-ha`: a desktop's log;
-- `shape-reading`: the same log with its states written as readings;
-- `shape-found`: a phone's log, with a discovered home, a subject and a deed.
-
-The home's own `Apply` folds the neutral kinds through `ApplyNeutral` too, and says their faults in its own words.
+A domain lifts the event into its own and applies it (`Take`), and its `Out` travels in the neutral `Out.Ext`; an
+old log line of the domain's own kind replays to the same world. `semworld/testdata/shape-*.jsonl` pin the shapes
+`Decode` reads, with made-up ids: a home's states, the same as readings, and a discovered home with a subject and a
+deed. (The home as one domain: nina-home `home/DESIGN.md` §5.)
 
 The subject and the deed are semworld's too (`semworld/subject.go`): Selection, Subject, Framed, Deed, Order, Left
-and Occurrence. A cabin has a subject and deeds as a home does. The home names them by type aliases, so its code and
-its log are as before. The neutral event carries `sel` and `do`, and the neutral `Out` carries the subject, the
+and Occurrence. A cabin has a subject and deeds as a home does; a domain names them by type aliases. The neutral
+event carries `sel` and `do`, and the neutral `Out` carries the subject, the
 orders, what was left and what occurred. A runtime host can carry a deed's orders without a home type.
