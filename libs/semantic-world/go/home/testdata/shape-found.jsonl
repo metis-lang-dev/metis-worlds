@@ -1,0 +1,10 @@
+{"at":2000,"kind":"plugin","id":"fakehome","var":"module","value":"running"}
+{"at":2000,"kind":"plugin","id":"fakehome","var":"link","value":"well"}
+{"at":2001,"kind":"discovered","home":{"source":"fakehome","rooms":[{"uid":"r1","name":"Studio"},{"uid":"r2","name":"Hall"}],"devices":[{"uid":"x1","name":"Studio lamp","room":"r1","kind":"light","entity":"light.fake_studio_lamp","can":["power","level"],"read":{"power":{"off":"off","*":"on"}},"levels":{"brightness":{"min":0,"max":100,"from":"brightness_pct"}},"modes":{"rgb_color":{"options":[]}},"words":["the lamp"]},{"uid":"x2","name":"Hall light","room":"r2","kind":"light","entity":"light.fake_hall","can":["power"],"read":{"power":{"off":"off","*":"on"}}}]}}
+{"at":2002,"kind":"reading","id":"light.fake_studio_lamp","value":"off","attrs":{"brightness_pct":0}}
+{"at":2003,"kind":"settle"}
+{"at":2010,"kind":"focus","member":"home","sel":{"device":"studio_lamp"}}
+{"at":2011,"kind":"act","member":"home","rule":"lights_on","ref":"turn on the studio lamp","do":{"act":"turn_on"}}
+{"at":2012,"kind":"focus","member":"home","sel":{"device":"studio_lamp"},"var":"brightness","value":"40"}
+{"at":2013,"kind":"focus","member":"home"}
+{"at":2014,"kind":"settle"}

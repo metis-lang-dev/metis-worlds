@@ -1,0 +1,16 @@
+{"at":1000,"kind":"reading","id":"sun.sun","value":"below_horizon","attrs":{"elevation":-12.5}}
+{"at":1000,"kind":"reading","id":"light.lab","value":"off","attrs":{"friendly_name":"Lab light"}}
+{"at":1000,"kind":"reading","id":"sensor.lab_temperature","value":"21.4","attrs":{"unit_of_measurement":"°C"}}
+{"at":1000,"kind":"reading","id":"sensor.lab_humidity","value":"44","attrs":{"unit_of_measurement":"%"}}
+{"at":1000,"kind":"reading","id":"binary_sensor.lab_presence","value":"on","attrs":{"device_class":"occupancy"}}
+{"at":1001,"kind":"settle"}
+{"at":1030,"kind":"tell","person":"the person","id":"place","var":"lives_in","value":"Testville","until":90000}
+{"at":1031,"kind":"schedule","sched":{"owner":"agenda","slot":"s1","subject":"water the plants","cron":"0 9 * * *"}}
+{"at":1032,"kind":"narration","value":"important","ref":"settings"}
+{"at":1033,"kind":"dnd","value":"on","ref":"phone"}
+{"at":1034,"kind":"prefer","id":"song-1","pref":{"part":"evening"},"delta":1}
+{"at":1060,"kind":"reading","id":"light.lab","value":"on","attrs":{"friendly_name":"Lab light","brightness":180}}
+{"at":1061,"kind":"settle"}
+{"at":1090,"kind":"reading","id":"binary_sensor.lab_presence","value":"off","attrs":{"device_class":"occupancy"}}
+{"at":1120,"kind":"tell","person":"the person","id":"place","var":"lives_in"}
+{"at":1121,"kind":"settle"}

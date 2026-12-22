@@ -17,7 +17,9 @@ import (
 // change it. Every one carries its world time At, the `now` each call takes, so the world never
 // reads a clock.
 //
-//	ha_state   HA             Ingest
+//	reading    ID Value Attrs Taken   Ingest (a source's state: Home Assistant's entity ID reads VALUE, with its
+//	                                     attributes, taken by Home Assistant at TAKEN; semworld's neutral reading)
+//	ha_state   HA             the same, as it was written before the reading (2026-12-22): read as a reading
 //	feed_down                 FeedDown
 //	command    ID Var Value   Command (the host's prediction, written before the device call)
 //	report     Person ID Var Value Ref   World.Report (a person's word)
@@ -76,6 +78,9 @@ type Event struct {
 	Fact   string   `json:"fact,omitempty"`
 	On     bool     `json:"on,omitempty"`
 	Rule   string   `json:"rule,omitempty"`
+	// a reading (semworld's): a source's state, its attributes, when the source took it
+	Attrs map[string]any `json:"attrs,omitempty"`
+	Taken float64        `json:"taken,omitempty"`
 	// taste
 	Item  *sw.Item    `json:"item,omitempty"`
 	Pref  *sw.Context `json:"pref,omitempty"`
@@ -126,68 +131,25 @@ func (h *Home) Apply(ev Event) (out Out, err error) {
 	if ev.At > h.lastAt {
 		h.lastAt = ev.At
 	}
+	ev = Lifted(ev)
 	n := len(h.W.Surprises)
 	switch ev.Kind {
 	case "map_seen", "map_edit", "map_told", "way":
 		if err := h.applyPlace(ev, &out); err != nil {
 			return Out{}, err
 		}
-	case "ha_state":
-		if ev.HA == nil {
-			return out, fmt.Errorf("home: ha_state without a state")
+	case "ha_state": // Lifted made every one with a state a reading
+		return out, fmt.Errorf("home: ha_state without a state")
+	case "reading":
+		if ev.ID == "" {
+			return out, fmt.Errorf("home: a reading without its source")
 		}
-		h.Ingest(*ev.HA, ev.At)
-	case "item":
-		if ev.Item == nil {
-			return out, fmt.Errorf("home: item without an item")
+		h.Ingest(HAState{EntityID: ev.ID, State: ev.Value, Attributes: ev.Attrs, Updated: ev.Taken}, ev.At)
+	case "item", "curious", "prefer", "prior", "schedule", "unschedule", "watch", "unwatch",
+		"report", "tell", "state", "forget", "aim", "conclude": // semworld's own (sw.Neutral)
+		if _, err := sw.ApplyNeutral(h.W, ev.neutral()); err != nil {
+			return out, homeErr(err)
 		}
-		h.W.Lock()
-		h.W.Taste.Register(*ev.Item)
-		h.W.Unlock()
-	case "curious":
-		h.W.Lock()
-		h.W.Taste.Curious = ev.Delta
-		h.W.Unlock()
-	case "prefer", "prior":
-		c := sw.Context{}
-		if ev.Pref != nil {
-			c = *ev.Pref
-		}
-		h.W.Lock()
-		if ev.Kind == "prefer" {
-			h.W.Taste.Prefer(ev.ID, c, ev.Delta, ev.At)
-		} else {
-			h.W.Taste.Prior(ev.Value, c, ev.Delta)
-		}
-		h.W.Unlock()
-	case "schedule":
-		if ev.Sched == nil {
-			return out, fmt.Errorf("home: schedule without an entry")
-		}
-		h.W.Lock()
-		err := h.W.Sched.Set(*ev.Sched, ev.At)
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
-	case "unschedule":
-		h.W.Lock()
-		h.W.Sched.Cancel(ev.Member, ev.ID)
-		h.W.Unlock()
-	case "watch":
-		if ev.Watch == nil {
-			return out, fmt.Errorf("home: watch without a watch")
-		}
-		h.W.Lock()
-		err := h.W.Watches.Set(*ev.Watch)
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
-	case "unwatch":
-		h.W.Lock()
-		h.W.Watches.Cancel(ev.Member, ev.ID)
-		h.W.Unlock()
 	case "feed_down":
 		h.FeedDown(ev.At)
 	case "command":
@@ -196,53 +158,6 @@ func (h *Home) Apply(ev Event) (out Out, err error) {
 		}
 	case "refused": // its provider did not take the command waiting on ID's VAR
 		h.refused(ev.ID, ev.Var, ev.At)
-	case "report":
-		h.W.Lock()
-		_, err := h.W.Report(ev.Person, ev.ID, ev.Var, ev.Value, 0, ev.Ref, ev.At)
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
-	case "tell": // a person's statement about an entry (who somebody is, their part here); no value: taken back
-		h.W.Lock()
-		var err error
-		if ev.Value == "" {
-			h.W.Untell(ev.ID, ev.Var)
-		} else {
-			_, err = h.W.Tell(ev.Person, ev.ID, ev.Var, ev.Value, ev.Ref, ev.Until, ev.At)
-		}
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
-	case "state": // a service's yes | no about a thing it holds (stated.go)
-		h.W.Lock()
-		_, err := h.W.State(ev.Member, ev.ID, ev.Var, ev.Value, ev.Ref, ev.At)
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
-	case "forget": // an entry of services' statements, no longer held
-		h.W.Lock()
-		_, err := h.W.Forget(ev.ID, ev.At)
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
-	case "aim": // a person's goal for a quantity ("21 in the bedroom"); no value: the goal is taken back
-		h.W.Lock()
-		var err error
-		if ev.Value == "" {
-			h.W.Unaim(ev.ID, ev.Var, ev.At)
-		} else if z, perr := strconv.ParseFloat(ev.Value, 64); perr != nil {
-			err = fmt.Errorf("home: a goal is a number, not %q", ev.Value)
-		} else {
-			_, err = h.W.Aim(ev.Person, ev.ID, ev.Var, z, ev.Ref, ev.At)
-		}
-		h.W.Unlock()
-		if err != nil {
-			return out, err
-		}
 	case "link":
 		if err := h.Link(ev.Person, ev.ID, ev.Value, ev.Ref, ev.At); err != nil {
 			return out, err
@@ -343,10 +258,6 @@ func (h *Home) Apply(ev Event) (out Out, err error) {
 		if out.Orders, out.Left, err = h.Act(ev.Member, *ev.Do, ev.Rule, ev.Seq, ev.At); err != nil {
 			return out, err
 		}
-	case "conclude":
-		h.W.Lock()
-		h.W.Conclude(ev.Member, ev.Fact, ev.On, ev.Rule, ev.At)
-		h.W.Unlock()
 	case "settle":
 		h.Settle(ev.At)
 		h.W.Lock()

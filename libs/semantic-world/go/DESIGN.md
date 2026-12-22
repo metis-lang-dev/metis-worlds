@@ -451,3 +451,23 @@ entries. `home/found_test.go` holds a day of a discovered home replayed and rest
 
 **Not yet:** more than one subject at a time; a person's goal for a discovered room moving its climate watches (the
 frame reads the goal; the watches keep the home's thresholds).
+
+## 12. The neutral event and the domain (`semworld/event.go`, `home/domain.go`)
+
+Nina is split into a common core and two products, a home and a car (nina-split, 2026-12-22). The core holds no
+domain, so the world's input has to come in a form with no domain in it. `semworld.Event` is that form:
+- **Neutral kinds**: `ApplyNeutral` folds the taste, the schedule, the watches, a person's report, aim and tell, a
+  service's state and forget, and a member's conclude on the `World`.
+- **Domain kinds**: everything else goes to a `Domain` (`Take`, `Hash`). That includes `reading`, a source's value
+  with its attributes, which is the neutral form of a sensor's report.
+- **The log line keeps its shape**: a domain's own fields stay in `Ext` under their JSON names. `Decode` and `Encode`
+  turn a log line into an event and back unchanged.
+
+The home is one domain. `(*Home).Take` lifts the event into the home's own (`Lift`) and applies it, and its `Out`
+travels in the neutral `Out.Ext`. A Home Assistant state is a reading, so an `ha_state` line from before is read as
+one (`Lifted`) and replays to the same world. The `testdata/shape-*.jsonl` logs pin this, with made-up ids:
+- `shape-ha`: a desktop's log;
+- `shape-reading`: the same log with its states written as readings;
+- `shape-found`: a phone's log, with a discovered home, a subject and a deed.
+
+The home's own `Apply` folds the neutral kinds through `ApplyNeutral` too, and says their faults in its own words.
