@@ -115,10 +115,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: metis-worlds
+      # metisc at road's pin (road/domains/metis-lang.pin), as the family is at catalog.pin: a change to what metisc
+      # writes into the image (its sidecar) moves road's hash only when the pin and image.golden are bumped together
+      # (red 2026-12-14..22: master's sidecar format moved the image twice, 12c19ce and 0193413)
+      - name: road's metisc pin
+        id: lang
+        run: echo "rev=$(tr -d '[:space:]' < metis-worlds/road/domains/metis-lang.pin)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: metis-lang-dev/metis-lang
-          ref: master
+          ref: ${{ steps.lang.outputs.rev }}
           path: metis-lang
       - uses: actions/checkout@v4
         with:
