@@ -26,7 +26,12 @@ import (
 //	forget     ID                             World.Forget
 //	conclude   Member Fact On Rule            World.Conclude (a Metis member's fact)
 //
-// A domain takes every other kind (Domain). It also takes the neutral form of a source's report:
+// A domain takes every other kind (Domain), among them a member's subject and deed on the domain's parts:
+//
+//	focus      Member Sel Var Value           the member's subject (no Sel: none); Out.Subject
+//	act        Member Do Rule Ref             a deed on the member's subject; Out.Orders and Out.Left
+//
+// It also takes the neutral form of a source's report:
 //
 //	reading    ID Value Attrs Taken           a source (ID: the sensor or entity) reads VALUE, with its attributes;
 //	                                          Taken: when the source took it (seconds, 0: unknown)
@@ -59,6 +64,9 @@ type Event struct {
 	// the schedule and the watches
 	Sched *Sched `json:"sched,omitempty"`
 	Watch *Watch `json:"watch,omitempty"`
+	// a member's subject (focus: Sel, with Var and Value for a set) and its deed (act: Do, with Rule and Ref)
+	Sel *Selection `json:"sel,omitempty"`
+	Do  *Deed      `json:"do,omitempty"`
 	// Ext: a domain's own fields, by JSON name, as they came (Decode); Encode writes them back beside the rest.
 	Ext map[string]json.RawMessage `json:"-"`
 }
@@ -71,7 +79,11 @@ type Out struct {
 	Projected []Line              // settle: the world's lines for the LLMs
 	Due       []Sched             // settle: the schedule's entries that fell due
 	Changed   []Changed           // settle: the watches that fired
-	Ext       any                 // the domain's own outputs (a home's receipts, orders, what it found)
+	Occurred  []Occurrence        // settle: what the world saw happen to a part of the domain
+	Subject   *Framed             // focus: the subject as resolved
+	Orders    []Order             // act: what each provider is asked
+	Left      []Left              // act: the subject's parts the deed did not act on, and why
+	Ext       any                 // the domain's own outputs (a home's receipts, what it found, the way)
 }
 
 // Domain is what a world is about (a home, a cabin). It takes every event: the neutral kinds by ApplyNeutral on its
@@ -169,7 +181,7 @@ var eventFields = map[string]bool{}
 func init() {
 	b, _ := json.Marshal(Event{Kind: "x", ID: "x", Var: "x", Value: "x", Person: "x", Ref: "x", Until: 1, Member: "x",
 		Fact: "x", On: true, Rule: "x", Attrs: map[string]any{"x": 1}, Taken: 1, Item: &Item{}, Pref: &Context{},
-		Delta: 1, Sched: &Sched{}, Watch: &Watch{}})
+		Delta: 1, Sched: &Sched{}, Watch: &Watch{}, Sel: &Selection{}, Do: &Deed{}})
 	var m map[string]json.RawMessage
 	_ = json.Unmarshal(b, &m)
 	for k := range m {

@@ -74,71 +74,16 @@ var Occurrences = []string{"vacated", "entered", "got_cold", "got_warm", "got_hu
 // worldOwner owns the watches the world sets for itself (a room's presence and climate, a device's reach).
 const worldOwner = "world"
 
-// Selection is which of the discovered home: the first of device, room, floor, home that is given. A name is a
-// handle, or the words a thing is called by, when they are one thing's.
-type Selection struct {
-	Device string   `json:"device,omitempty"` // a device or a setting
-	Room   string   `json:"room,omitempty"`
-	Floor  string   `json:"floor,omitempty"`
-	Home   bool     `json:"home,omitempty"`
-	Kind   string   `json:"kind,omitempty"`   // only its devices of this kind
-	Except []string `json:"except,omitempty"` // rooms and devices left out
-}
-
-func (s Selection) empty() bool { return s.Device == "" && s.Room == "" && s.Floor == "" && !s.Home }
-
-// Subject is a member's subject: the selection, and for an act that sets something, what and to which value.
-type Subject struct {
-	Member string    `json:"member"`
-	Sel    Selection `json:"sel"`
-	What   string    `json:"what,omitempty"`  // the level's, the mode's name
-	Value  string    `json:"value,omitempty"` // the value asked for
-}
-
-// Framed is a subject as the world resolved it.
-type Framed struct {
-	Scope   string   `json:"scope"`
-	Name    string   `json:"name,omitempty"`    // the handle of what was named ("" the home, or nothing found)
-	Members []string `json:"members,omitempty"` // its devices (or its setting), by handle
-	ids     []string
-}
-
-// Deed is what a rule decided about its member's subject.
-type Deed struct {
-	Act    string `json:"act,omitempty"`    // "": only the mark
-	Kind   string `json:"kind,omitempty"`   // only the subject's devices of this kind
-	Only   string `json:"only,omitempty"`   // only those the member marked with this act
-	What   string `json:"what,omitempty"`   // the subject's, when not given
-	Value  string `json:"value,omitempty"`  // the subject's, when not given
-	Mark   string `json:"mark,omitempty"`   // mark what the deed gave an order with this act (its own, as a rule)
-	Unmark string `json:"unmark,omitempty"` // take this act's mark off what is now as the deed leaves it
-}
-
-// Order is one device's part of a deed: what its provider is asked.
-type Order struct {
-	ID     string `json:"id"`
-	Handle string `json:"handle"`
-	Entity string `json:"entity"`
-	Source string `json:"source"`
-	Kind   string `json:"kind"`
-	Act    string `json:"act"`
-	What   string `json:"what,omitempty"`  // set: the level's, the mode's name ("value": a setting's)
-	Value  string `json:"value,omitempty"` // set: the value
-	Var    string `json:"var,omitempty"`   // the variable its command waits on ("" none): a refusal names it
-}
-
-// Left is a device of the subject a deed did not act on, and why: cannot | unreachable | already | unfit.
-type Left struct {
-	Handle string `json:"handle"`
-	Why    string `json:"why"`
-}
-
-// Occurrence is something the world saw happen, and what it is about.
-type Occurrence struct {
-	What    string    `json:"what"`
-	Subject Selection `json:"subject"`
-	At      float64   `json:"at"`
-}
+// The subject and the deed are semworld's (nina-split step 2b): a cabin has them too. The home names them as before.
+type (
+	Selection  = sw.Selection
+	Subject    = sw.Subject
+	Framed     = sw.Framed
+	Deed       = sw.Deed
+	Order      = sw.Order
+	Left       = sw.Left
+	Occurrence = sw.Occurrence
+)
 
 // ── naming a thing ──
 
@@ -375,8 +320,8 @@ func (h *Home) Resolve(s Selection) []Selected {
 	h.W.Lock()
 	defer h.W.Unlock()
 	f := h.resolve(s)
-	out := make([]Selected, 0, len(f.ids))
-	for _, id := range f.ids {
+	out := make([]Selected, 0, len(f.IDs))
+	for _, id := range f.IDs {
 		out = append(out, selectedOf(h.W.Entries[id]))
 	}
 	return out
@@ -426,7 +371,7 @@ func (h *Home) resolve(s Selection) Framed {
 			out.Scope = "setting"
 		}
 		if s.Kind == "" || s.Kind == e.Attrs["class"] {
-			out.ids, out.Members = []string{id}, []string{e.Attrs["handle"]}
+			out.IDs, out.Members = []string{id}, []string{e.Attrs["handle"]}
 		}
 		return out
 	case s.Room != "":
@@ -468,7 +413,7 @@ func (h *Home) resolve(s Selection) Framed {
 		if s.Kind != "" && s.Kind != e.Attrs["class"] {
 			continue
 		}
-		out.ids, out.Members = append(out.ids, id), append(out.Members, e.Attrs["handle"])
+		out.IDs, out.Members = append(out.IDs, id), append(out.Members, e.Attrs["handle"])
 	}
 	return out
 }
@@ -676,7 +621,7 @@ func (h *Home) Focus(s Subject) Framed {
 	h.W.Lock()
 	defer h.W.Unlock()
 	h.gen++
-	if s.Sel.empty() {
+	if s.Sel.Empty() {
 		h.focus = nil
 		return Framed{Scope: "none"}
 	}
@@ -703,7 +648,7 @@ func (h *Home) frac(in, so func(e *sw.Entry) bool) (float64, bool) {
 		return 0, false
 	}
 	n, k := 0, 0
-	for _, id := range h.framed().ids {
+	for _, id := range h.framed().IDs {
 		e := h.W.Entries[id]
 		if e == nil || !in(e) {
 			continue
@@ -792,14 +737,14 @@ func (h *Home) framePorts() {
 		if h.focus == nil {
 			return 0, false
 		}
-		return count(len(h.framed().ids)), true
+		return count(len(h.framed().IDs)), true
 	}})
 	h.B.Offer(&sw.Port{Name: "subject_holds", Keys: each(Kinds), Src: world, P: func(a []string) (float64, bool) {
 		if h.focus == nil {
 			return 0, false
 		}
 		n := 0
-		for _, id := range h.framed().ids {
+		for _, id := range h.framed().IDs {
 			if w.Entries[id].Attrs["class"] == a[0] {
 				n++
 			}
@@ -930,7 +875,7 @@ func (h *Home) Act(member string, d Deed, rule string, seq int64, now float64) (
 	var left []Left
 	var cmds []cmd
 	var acted, so []string // those the deed gave an order, and those that are as it leaves them
-	for _, id := range h.framed().ids {
+	for _, id := range h.framed().IDs {
 		e := h.W.Entries[id]
 		if e == nil || d.Kind != "" && e.Attrs["class"] != d.Kind || d.Only != "" && !h.marked(member, d.Only, id) {
 			continue
@@ -943,13 +888,13 @@ func (h *Home) Act(member string, d Deed, rule string, seq int64, now float64) (
 		variable, val, able := h.target(e, d.Act, what, value)
 		switch {
 		case !able:
-			left = append(left, Left{hd, "cannot"})
+			left = append(left, Left{Handle: hd, Why: "cannot"})
 		case !h.answers(e):
-			left = append(left, Left{hd, "unreachable"})
+			left = append(left, Left{Handle: hd, Why: "unreachable"})
 		case !h.fits(e, d.Act, variable, val):
-			left = append(left, Left{hd, "unfit"})
+			left = append(left, Left{Handle: hd, Why: "unfit"})
 		case variable != "" && d.Act != "stop" && h.is(e, variable, val):
-			left = append(left, Left{hd, "already"})
+			left = append(left, Left{Handle: hd, Why: "already"})
 			so = append(so, id)
 		default:
 			o := Order{ID: id, Handle: hd, Entity: e.Attrs["entity"], Source: e.Attrs["source"], Kind: e.Attrs["class"], Act: d.Act}

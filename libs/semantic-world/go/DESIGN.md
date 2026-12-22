@@ -471,3 +471,8 @@ one (`Lifted`) and replays to the same world. The `testdata/shape-*.jsonl` logs 
 - `shape-found`: a phone's log, with a discovered home, a subject and a deed.
 
 The home's own `Apply` folds the neutral kinds through `ApplyNeutral` too, and says their faults in its own words.
+
+The subject and the deed are semworld's too (`semworld/subject.go`): Selection, Subject, Framed, Deed, Order, Left
+and Occurrence. A cabin has a subject and deeds as a home does. The home names them by type aliases, so its code and
+its log are as before. The neutral event carries `sel` and `do`, and the neutral `Out` carries the subject, the
+orders, what was left and what occurred. A runtime host can carry a deed's orders without a home type.

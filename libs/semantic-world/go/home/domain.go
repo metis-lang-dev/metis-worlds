@@ -29,7 +29,8 @@ func Lifted(ev Event) Event {
 func (ev Event) neutral() sw.Event {
 	return sw.Event{Seq: ev.Seq, At: ev.At, Kind: ev.Kind, ID: ev.ID, Var: ev.Var, Value: ev.Value, Person: ev.Person,
 		Ref: ev.Ref, Until: ev.Until, Member: ev.Member, Fact: ev.Fact, On: ev.On, Rule: ev.Rule, Attrs: ev.Attrs,
-		Taken: ev.Taken, Item: ev.Item, Pref: ev.Pref, Delta: ev.Delta, Sched: ev.Sched, Watch: ev.Watch}
+		Taken: ev.Taken, Item: ev.Item, Pref: ev.Pref, Delta: ev.Delta, Sched: ev.Sched, Watch: ev.Watch, Sel: ev.Sel,
+		Do: ev.Do}
 }
 
 // Neutral is the event as semworld's: the home's own fields in Ext, as the log line has them.
@@ -58,10 +59,10 @@ func Lift(n sw.Event) (Event, error) {
 }
 
 // Neutral is what applying the event produced, as semworld's: the home's own outputs (receipts, what it found, the
-// subject, orders, what was left, the way) are the Out itself, in Ext.
+// way) are the Out itself, in Ext; the subject, the orders, what was left and what occurred are semworld's too.
 func (o Out) Neutral() sw.Out {
 	return sw.Out{Surprises: o.Surprises, Wake: o.Wake, Lines: o.Lines, Projected: o.Projected, Due: o.Due,
-		Changed: o.Changed, Ext: &o}
+		Changed: o.Changed, Occurred: o.Occurred, Subject: o.Subject, Orders: o.Orders, Left: o.Left, Ext: &o}
 }
 
 // Take is Apply on semworld's event: the home as a sw.Domain.

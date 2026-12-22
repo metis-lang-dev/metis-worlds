@@ -129,7 +129,10 @@ func TestADeedTakenAsADomainEventGivesItsOrders(t *testing.T) {
 			if !ok {
 				t.Fatalf("the act's Out.Ext is %T, not the home's *Out", out.Ext)
 			}
-			orders = o.Orders
+			if len(o.Orders) != len(out.Orders) {
+				t.Fatalf("the home's orders %v, semworld's %v", o.Orders, out.Orders)
+			}
+			orders = out.Orders // semworld's own: a host needs no home type to carry them
 		}
 	}
 	if len(orders) != 1 || orders[0].Entity != "light.fake_studio_lamp" || orders[0].Act != "turn_on" {

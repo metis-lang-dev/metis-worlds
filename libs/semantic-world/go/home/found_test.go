@@ -311,7 +311,7 @@ func TestADeedIsCarriedOutOnTheSubject(t *testing.T) {
 	if len(out.Orders) != 1 || out.Orders[0] != (Order{ID: "ground_kitchen_ceiling_light", Handle: "ground_kitchen_ceiling_light", Entity: "light.kitchen_ceiling", Source: "ha", Kind: "light", Act: "turn_on", Var: "power"}) {
 		t.Fatalf("%+v", out.Orders)
 	}
-	if !reflect.DeepEqual(out.Left, []Left{{"ground_kitchen_counter_lamp", "already"}, {"ground_living_room_light", "unreachable"}}) {
+	if !reflect.DeepEqual(out.Left, []Left{{Handle: "ground_kitchen_counter_lamp", Why: "already"}, {Handle: "ground_living_room_light", Why: "unreachable"}}) {
 		t.Fatalf("%+v", out.Left)
 	}
 	if got := line(h, 3, "ground_kitchen_ceiling_light.power"); !strings.Contains(got, "on (likely, commanded, not yet confirmed") {
@@ -337,7 +337,7 @@ func TestADeedIsCarriedOutOnTheSubject(t *testing.T) {
 	// what cannot take the act, and a value that does not fit, are left
 	apply(t, h, Event{At: 30, Kind: "focus", Member: "home", Sel: &Selection{Room: "ground_living_room"}, Var: "position", Value: "130"})
 	out = apply(t, h, Event{At: 30, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
-	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{"ground_living_room_light", "cannot"}, {"ground_living_room_blind", "unfit"}, {"ground_living_room_speaker", "cannot"}}) {
+	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{Handle: "ground_living_room_light", Why: "cannot"}, {Handle: "ground_living_room_blind", Why: "unfit"}, {Handle: "ground_living_room_speaker", Why: "cannot"}}) {
 		t.Fatalf("%+v %+v", out.Orders, out.Left)
 	}
 }
@@ -521,7 +521,7 @@ func TestALevelOfFewValuesIsOrderedAtItsNearest(t *testing.T) {
 	// asked again, at a value of the same step: it is already so
 	apply(t, h, Event{At: 6, Kind: "focus", Member: "home", Sel: &Selection{Device: "upper_bedroom_fan"}, Var: "percentage", Value: "60"})
 	out = apply(t, h, Event{At: 6, Kind: "act", Member: "home", Do: &Deed{Act: "set"}})
-	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{"upper_bedroom_fan", "already"}}) {
+	if len(out.Orders) != 0 || !reflect.DeepEqual(out.Left, []Left{{Handle: "upper_bedroom_fan", Why: "already"}}) {
 		t.Fatalf("%+v %+v", out.Orders, out.Left)
 	}
 }
@@ -901,7 +901,7 @@ func TestALevelSaidFromWhereItIs(t *testing.T) {
 		r.Updated = at // a reading of its own (the same state again is no news)
 		apply(t, h, Event{At: at, Kind: "ha_state", HA: &r})
 	}
-	if o, l := set("more"); len(o) != 0 || !reflect.DeepEqual(l, []Left{{"ground_kitchen_ceiling_light", "unreachable"}}) && !reflect.DeepEqual(l, []Left{{"ground_kitchen_ceiling_light", "unfit"}}) {
+	if o, l := set("more"); len(o) != 0 || !reflect.DeepEqual(l, []Left{{Handle: "ground_kitchen_ceiling_light", Why: "unreachable"}}) && !reflect.DeepEqual(l, []Left{{Handle: "ground_kitchen_ceiling_light", Why: "unfit"}}) {
 		t.Errorf("CONTROL: not read yet, more: %+v %+v", o, l)
 	}
 	for _, c := range []struct {
@@ -915,7 +915,7 @@ func TestALevelSaidFromWhereItIs(t *testing.T) {
 		}
 	}
 	read(100)
-	if o, l := set("more"); len(o) != 0 || !reflect.DeepEqual(l, []Left{{"ground_kitchen_ceiling_light", "already"}}) {
+	if o, l := set("more"); len(o) != 0 || !reflect.DeepEqual(l, []Left{{Handle: "ground_kitchen_ceiling_light", Why: "already"}}) {
 		t.Errorf("CONTROL: at its top, more: %+v %+v", o, l)
 	}
 }

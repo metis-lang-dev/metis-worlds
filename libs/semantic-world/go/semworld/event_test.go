@@ -43,12 +43,12 @@ func TestEveryLogLineComesBackTheSameThroughDecodeAndEncode(t *testing.T) {
 		}
 		f.Close()
 	}
-	for _, k := range []string{"ha", "home", "sel", "do"} { // the domain's own fields, kept as they came
+	for _, k := range []string{"ha", "home"} { // the domain's own fields, kept as they came
 		if !ext[k] {
 			t.Errorf("no line kept %q in Ext", k)
 		}
 	}
-	for _, k := range []string{"kind", "at", "id", "value", "attrs", "sched", "pref"} { // the event's own, never Ext
+	for _, k := range []string{"kind", "at", "id", "value", "attrs", "sched", "pref", "sel", "do"} { // the event's own, never Ext
 		if ext[k] {
 			t.Errorf("%q went to Ext", k)
 		}

@@ -51,7 +51,7 @@ func (h *Home) Going(sel Selection, kept []string, signs func(Selected) []Sign) 
 		if f.Scope == "none" {
 			return nil
 		}
-		ids = f.ids
+		ids = f.IDs
 	}
 	on := map[string]bool{}
 	for _, id := range ids {
