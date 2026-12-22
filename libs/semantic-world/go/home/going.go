@@ -16,18 +16,9 @@ import (
 // there reports; anything else is still. A person's word that something goes on (cooking, with no device) stays a
 // word (at), never a row of the family.
 
-// Going is one row of the family in a place: a class a device keeps, and whether one goes on there now.
-type Going struct {
-	Class string `json:"class"`
-	On    bool   `json:"on"`
-}
+type Going = sw.Going
 
-// Sign is one of a device's readings that reports a class going on when it reads on (or playing): the host's, from
-// its ports (a device's own power for the classes its port acts on it as; a port's sensor that signs a class, read as
-// the device's reading of that name: a unit's heater, a window's contact).
-type Sign struct {
-	Class, Reading string
-}
+type Sign = sw.Sign
 
 // Going: the family's rows in a place: the room or floor SEL names, else the whole home (her "here" when she does not
 // know which room she is in: a class goes on here when it goes on in any room); a room by its id too. Its devices are
@@ -64,7 +55,7 @@ func (h *Home) Going(sel Selection, kept []string, signs func(Selected) []Sign) 
 	}
 	out := make([]Going, 0, len(kept))
 	for _, c := range kept {
-		out = append(out, Going{c, on[c]})
+		out = append(out, Going{Class: c, On: on[c]})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Class < out[j].Class })
 	return slices.CompactFunc(out, func(a, b Going) bool { return a.Class == b.Class })

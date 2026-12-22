@@ -22,10 +22,10 @@ import (
 // seen. A constellation is a person's devices seen lately; the log's seen events, beside the dialogue's turns, let
 // presence and conversation be compared later.
 
-// DevicePrefix names a linked device's entry; DeviceOf the statement that links it.
+// DevicePrefix names a linked device's entry; DeviceOf the statement that links it (semworld's).
 const (
-	DevicePrefix = "device_"
-	DeviceOf     = "of"
+	DevicePrefix = sw.DevicePrefix
+	DeviceOf     = sw.DeviceOf
 )
 
 // rssi reading: noise variance (dB²) and how fast the level may wander (dB²/s).
@@ -73,13 +73,7 @@ func (h *Home) Seen(key string, rssi float64, via string, now float64) error {
 	return nil
 }
 
-// Sighting is one linked device as last seen.
-type Sighting struct {
-	Device string  `json:"device"` // its entry
-	Of     string  `json:"of"`     // whose
-	RSSI   float64 `json:"rssi"`   // dBm, its level now
-	At     float64 `json:"at"`
-}
+type Sighting = sw.Sighting
 
 // Constellation: the linked devices seen within the last WITHIN seconds, by person (each strongest first).
 func (h *Home) Constellation(now, within float64) map[string][]Sighting {

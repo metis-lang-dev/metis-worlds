@@ -70,3 +70,36 @@ type Occurrence struct {
 	Subject Selection `json:"subject"`
 	At      float64   `json:"at"`
 }
+
+// Selected is one part a selection names: its handle, its provider's entity and that provider's device class.
+type Selected struct {
+	Handle, Entity, DeviceClass string
+	Kind                        string // the world's class of the part (a home's light, tv, unit; a discovered one's kind)
+}
+
+// Going is one row of the family in a place: a class a part keeps, and whether one goes on there now.
+type Going struct {
+	Class string `json:"class"`
+	On    bool   `json:"on"`
+}
+
+// Sign is one of a part's readings that reports a class going on when it reads on (or playing): the host's, from
+// its ports (a part's own power for the classes its port acts on it as; a port's sensor that signs a class, read as
+// the part's reading of that name: a unit's heater, a window's contact).
+type Sign struct {
+	Class, Reading string
+}
+
+// Sighting is one linked device of a person's (a phone) as last seen.
+type Sighting struct {
+	Device string  `json:"device"` // its entry
+	Of     string  `json:"of"`     // whose
+	RSSI   float64 `json:"rssi"`   // dBm, its level now
+	At     float64 `json:"at"`
+}
+
+// DevicePrefix names a person's linked device's entry; DeviceOf the statement that links it to them.
+const (
+	DevicePrefix = "device_"
+	DeviceOf     = "of"
+)

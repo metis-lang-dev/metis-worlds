@@ -700,8 +700,8 @@ func TestASelectionIsResolvedWithEachDevicesClass(t *testing.T) {
 		Read: map[string]map[string]string{"power": {"off": "off", "*": "on"}}})
 	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(d)})
 	got := h.Resolve(Selection{Room: "kitchen"})
-	want := []Selected{{"ground_kitchen_ceiling_light", "light.kitchen_ceiling", "", "light"}, {"ground_kitchen_counter_lamp", "light.counter", "", "light"},
-		{"ground_kitchen_switch", "switch.kitchen", "", "switch"}, {"ground_kitchen_dryer", "humidifier.kitchen_dryer", "dehumidifier", "dehumidifier"}}
+	want := []Selected{{Handle: "ground_kitchen_ceiling_light", Entity: "light.kitchen_ceiling", DeviceClass: "", Kind: "light"}, {Handle: "ground_kitchen_counter_lamp", Entity: "light.counter", DeviceClass: "", Kind: "light"},
+		{Handle: "ground_kitchen_switch", Entity: "switch.kitchen", DeviceClass: "", Kind: "switch"}, {Handle: "ground_kitchen_dryer", Entity: "humidifier.kitchen_dryer", DeviceClass: "dehumidifier", Kind: "dehumidifier"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("kitchen: %+v", got)
 	}

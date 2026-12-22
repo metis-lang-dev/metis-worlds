@@ -308,11 +308,8 @@ func (h *Home) wordsFor(e *sw.Entry) []string {
 	return out
 }
 
-// Selected is one device a selection names: its handle, its provider's entity and that provider's device class.
-type Selected struct {
-	Handle, Entity, DeviceClass string
-	Kind                        string // the world's class of device (light, tv, unit; a discovered one's kind)
-}
+// Selected is semworld's (nina-split step 2c).
+type Selected = sw.Selected
 
 // Resolve: the devices a selection names, in the home's order, as the member's focus on it would hold them; no member's
 // focus changes. Her host asks her rules once for each kind among them (a deed over kinds is the called device's).

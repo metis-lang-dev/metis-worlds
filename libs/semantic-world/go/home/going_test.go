@@ -22,26 +22,26 @@ func TestWhatGoesOnInAPlaceIsTheFamilyOfItsDevices(t *testing.T) {
 	apply(t, h, Event{At: 1, Kind: "discovered", Home: ptr(d)})
 	kept := []string{"lighting", "dehumidifying", "airing"}
 	signs := func(s Selected) []Sign { // the host's, from its ports (a switch: none here)
-		out := []Sign{{"airing", "window_open"}} // a port's sensor: read where a device has that reading
+		out := []Sign{{Class: "airing", Reading: "window_open"}} // a port's sensor: read where a device has that reading
 		switch {
 		case strings.HasPrefix(s.Entity, "light."):
-			out = append(out, Sign{"lighting", "power"})
+			out = append(out, Sign{Class: "lighting", Reading: "power"})
 		case s.DeviceClass == "dehumidifier":
-			out = append(out, Sign{"dehumidifying", "power"})
+			out = append(out, Sign{Class: "dehumidifying", Reading: "power"})
 		}
 		return out
 	}
-	still := []Going{{"airing", false}, {"dehumidifying", false}, {"lighting", false}}
+	still := []Going{{Class: "airing", On: false}, {Class: "dehumidifying", On: false}, {Class: "lighting", On: false}}
 	if got := h.Going(Selection{Room: "kitchen"}, kept, signs); !reflect.DeepEqual(got, still) {
 		t.Fatalf("nothing reported going on: %+v, want each kept class still (airing too, with no fan)", got)
 	}
 	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("light.counter", "on"))})
 	apply(t, h, Event{At: 2, Kind: "ha_state", HA: ptr(st("humidifier.kitchen_dryer", "off"))})
-	if got, want := h.Going(Selection{Room: "kitchen"}, kept, signs), []Going{{"airing", false}, {"dehumidifying", false}, {"lighting", true}}; !reflect.DeepEqual(got, want) {
+	if got, want := h.Going(Selection{Room: "kitchen"}, kept, signs), []Going{{Class: "airing", On: false}, {Class: "dehumidifying", On: false}, {Class: "lighting", On: true}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the kitchen: %+v, want %+v", got, want)
 	}
 	apply(t, h, Event{At: 3, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_window", "on"))})
-	if got, want := h.Going(Selection{Room: "kitchen"}, kept, signs), []Going{{"airing", true}, {"dehumidifying", false}, {"lighting", true}}; !reflect.DeepEqual(got, want) {
+	if got, want := h.Going(Selection{Room: "kitchen"}, kept, signs), []Going{{Class: "airing", On: true}, {Class: "dehumidifying", On: false}, {Class: "lighting", On: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("CONTROL: the window open signs airing: %+v, want %+v", got, want)
 	}
 	apply(t, h, Event{At: 4, Kind: "ha_state", HA: ptr(st("binary_sensor.kitchen_window", "off"))})
@@ -50,7 +50,7 @@ func TestWhatGoesOnInAPlaceIsTheFamilyOfItsDevices(t *testing.T) {
 	if got := h.Going(Selection{Room: "kitchen"}, kept, signs); !reflect.DeepEqual(got, still) {
 		t.Errorf("CONTROL: the living room's lamp on, the kitchen's off: %+v, want %+v", got, still)
 	}
-	if got, want := h.Going(Selection{}, kept, signs), []Going{{"airing", false}, {"dehumidifying", false}, {"lighting", true}}; !reflect.DeepEqual(got, want) {
+	if got, want := h.Going(Selection{}, kept, signs), []Going{{Class: "airing", On: false}, {Class: "dehumidifying", On: false}, {Class: "lighting", On: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the whole home (no place said): a lamp on in any room is lighting going on: %+v, want %+v", got, want)
 	}
 	apply(t, h, Event{At: 5, Kind: "ha_state", HA: ptr(st("switch.kitchen", "on"))})
@@ -69,7 +69,7 @@ func TestWhatGoesOnInAPlaceIsTheFamilyOfItsDevices(t *testing.T) {
 		t.Fatalf("the kitchen was told %d times", said)
 	}
 	if got := h.Going(Selection{Room: "kitchen"}, append(kept, "cooking"), signs); !reflect.DeepEqual(got,
-		[]Going{{"airing", false}, {"cooking", false}, {"dehumidifying", false}, {"lighting", false}}) {
+		[]Going{{Class: "airing", On: false}, {Class: "cooking", On: false}, {Class: "dehumidifying", On: false}, {Class: "lighting", On: false}}) {
 		t.Errorf("CONTROL: cooking said, the switch on: %+v, want nothing going on", got)
 	}
 	kitchen := ""
@@ -79,7 +79,7 @@ func TestWhatGoesOnInAPlaceIsTheFamilyOfItsDevices(t *testing.T) {
 		}
 	}
 	apply(t, h, Event{At: 6, Kind: "ha_state", HA: ptr(st("light.counter", "on"))})
-	if got, want := h.Going(Selection{Room: kitchen}, kept, signs), []Going{{"airing", false}, {"dehumidifying", false}, {"lighting", true}}; !reflect.DeepEqual(got, want) {
+	if got, want := h.Going(Selection{Room: kitchen}, kept, signs), []Going{{Class: "airing", On: false}, {Class: "dehumidifying", On: false}, {Class: "lighting", On: true}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the kitchen by its id (%s), as a question's frame names it: %+v, want %+v", kitchen, got, want)
 	}
 	if got := h.Going(Selection{Room: "attic"}, kept, signs); got != nil {
