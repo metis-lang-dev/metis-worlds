@@ -286,3 +286,23 @@ def test_the_lanemaps_crossing_pairs_carry_the_movers_class():
     w = Mover("w", lb, max(0.0, b0 - 1.0), dynamics_for("pedestrian", v=1.5), vclass="pedestrian")
     p = next(p for p in m.pairs(ego, [w]) if p.type.startswith("xing"))
     assert p.obj_class == "pedestrian"
+
+
+def test_a_standing_holder_at_the_line_stays_while_a_car_that_cannot_stop_comes():
+    """chariot issue 1: a wheelchair at the kerb (front on the line, d_enter 0..0.4) cannot clear 4.35 m before a car at 11 m/s
+    14 m out arrives: it stays (brake_min), never none."""
+    from semantic_world.lane import dynamics_for
+    from semantic_world.situation import Pair, Situation
+    for d in (0.0, 0.4, 0.6):
+        p = Pair("car:xing_ego_prio:xw", "xing_ego_prio", ego=dynamics_for("wheelchair", v=0.0, ego=True),
+                 obj=dynamics_for("passenger", v=11.0), d_enter=d, d_leave=d + 4.35, o_enter=14.0, o_leave=22.5)
+        [s] = Situation().check([p])
+        assert s.dangerous and s.resp_lon == "brake_min", (d, s.resp_lon)
+
+
+def test_stops_behind_a_mover_without_brake_min_stops_at_will():
+    """chariot issue 2: no brake_min stated reads as brake_set does (it stops at will), never a TypeError."""
+    from semantic_world.lane import dynamics_for
+    from semantic_world.situation import stops_behind
+    ego, lead = dynamics_for("passenger", v=10.0), dynamics_for("passenger", v=2.0)
+    assert stops_behind(ego, lead, 50.0, None) is True

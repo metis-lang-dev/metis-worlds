@@ -363,6 +363,8 @@ def stops_behind(ego, lead, gap, brake):
     dv = (ego.vmax or 0.0) - (lead.vmax or 0.0)
     if dv <= 0:
         return True
+    if not brake:                                               # no brake stated: it stops at will, as brake_set reads it
+        return (ego.min_dist or 0.0) < gap
     return dv * dv / (2.0 * brake) + (ego.min_dist or 0.0) < gap
 
 
@@ -371,6 +373,20 @@ def ego_stops_short_max(dyn, d_enter):
     if d_enter is None or d_enter <= 0:
         return False
     return stop(dyn.vmax, dyn.brake_max or dyn.brake_min) + dyn.min_dist < d_enter
+
+
+def clears_first(p):
+    """The ego, from its speed at its own accel (to its vcap), has its rear past the zone (d_leave) plus its floor before the other,
+    from its speed at its accel (to its vcap), can reach the zone's entry (o_enter): waiver_window's two times, no response time.
+    A standing ego with no accel, or one that never covers it, does not clear first; an other that never arrives is cleared."""
+    if p.d_leave is None or p.o_enter is None:
+        return True
+    e, o = p.ego, p.obj
+    t_e = time_to(max(0.0, p.d_leave) + (e.min_dist or 0.0), e.vmax or 0.0, e.accel or 0.0, e.vcap)
+    if t_e is None:
+        return False
+    t_o = time_to(p.o_enter, o.vmax or 0.0, o.accel or 0.0, o.vcap)
+    return t_o is None or t_e < t_o
 
 
 def ego_stops_short(dyn, d_enter):
@@ -700,7 +716,9 @@ def respond(p, dangerous, before, xbefore=None, escalated=False):
             return "brake_min", "none"                         # at its proper response while that stops it short,
         if ego_stops_short_max(p.ego, p.d_enter) or vru:
             return "brake_max", "none"                         # at its hardest while only that does (a walker or cyclist: still
-        return "none", "none"                                  # when neither does, it is never cleared); else inside, or past
+        if (p.ego.vmax or 0.0) <= 0.0 and not clears_first(p):  # when neither does, it is never cleared); a holder that STANDS
+            return "brake_min", "none"                         # and cannot be out before the other can be in stays (chariot 1);
+        return "none", "none"                                  # else inside, or past
                                                                # stopping short: clear it, never hold
     if p.type.startswith("xing"):
         case, front = xbefore or (None, None)
