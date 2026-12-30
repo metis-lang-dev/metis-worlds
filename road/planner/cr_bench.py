@@ -55,7 +55,7 @@ def card_path(sid):
     for line in f.read_text().splitlines():
         s = line.strip()
         if s.startswith("code:"):
-            p = Path(s.split(":", 1)[1].strip())
+            p = CR_ROOT / s.split(":", 1)[1].strip()       # relative to the checkouts' root (an absolute path stays as it is)
             return p if p.is_file() else None
     return None
 

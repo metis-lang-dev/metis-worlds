@@ -10,4 +10,5 @@ for f in "$C"/OpenDrive/Town0[1-7].xodr "$C"/OpenDrive/Town10HD.xodr "$C"/Town1[
   if [ "$#" -gt 0 ] && [[ " $* " != *" $t "* ]]; then continue; fi
   netconvert --opendrive "$f" -o "$HERE/$t.net.xml" --no-warnings
   python3 "$HERE/lane_speeds.py" "$HERE/$t.net.xml"
+  python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import cr_convert; cr_convert.plain_header(sys.argv[2])' "$HERE/../tools" "$HERE/$t.net.xml"   # no date and paths in the header
 done

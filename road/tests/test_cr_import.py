@@ -113,3 +113,10 @@ def test_the_verdict_is_per_host_sumo_only(tmp_path):
     row = {"id": IDS[0], "worlds": "13b7dac", "pin": "ef793dc", "error": None, "failed": []}
     c = yaml.safe_load(I.card(IDS[0], _cache(), tmp_path, row=row).read_text())
     assert c["verdict"] == {"exerciser": "skip", "sumo": {"status": "pass", "since": {"worlds": "13b7dac", "catalog": "ef793dc"}}}
+
+
+def test_the_checkout_decides_the_repository_not_the_scenarios_kind():
+    p = "scenarios/scenarios/interactive/SUMO/X/X.cr.xml"
+    assert I.repo_of({"source": p, "interactive": True}) == "scenarios"            # commonroad-scenarios has an interactive/ folder
+    assert I.repo_of({"source": "/data/commonroad/" + p, "interactive": True}) == "scenarios"
+    assert I.repo_of({"source": "interactive/scenarios/tutorial/X/X.cr.xml"}) == "interactive"

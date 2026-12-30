@@ -25,6 +25,7 @@ clusters out), then a stratified sample over (country, map type) of the rest: ev
 proportion, the total N (150-300). Deterministic for a seed."""
 import argparse
 import json
+import os
 import random
 import shutil
 import sys
@@ -34,7 +35,7 @@ ROAD = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROAD / "world"))
 sys.path.insert(0, str(ROAD / "tools"))
 CATALOG = ROAD / "catalog" / "commonroad"
-CHECKOUT = Path("/bigdata/datasets/commonroad")
+CHECKOUT = Path(os.environ.get("COMMONROAD_ROOT", "/bigdata/datasets/commonroad"))
 PINS = {"scenarios": ("commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd", "LICENSE.txt"),
         "interactive": ("commonroad-interactive-scenarios 749e342013cc069980039fa91ba587f62993aaaf", "LICENSE")}
 LICENSE_LINE = {"scenarios": "CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich",
@@ -58,8 +59,12 @@ VOCAB = {"following", "lane-keeping", "lane-change", "overtaking", "oncoming-pas
 
 # ── the scene ──
 def repo_of(doc):
-    src = str(doc.get("source") or "")
-    return "interactive" if "/interactive/" in src or doc.get("interactive") else "scenarios"
+    """The checkout the file is from: scenarios/ (commonroad-scenarios, which has recorded/ AND interactive/ folders) or
+    interactive/ (commonroad-interactive-scenarios). The folder in the checkout decides, not the scenario's kind."""
+    parts = Path(str(doc.get("source") or "")).parts
+    if "commonroad" in parts:                                  # an old cache's absolute path
+        parts = parts[parts.index("commonroad") + 1:]
+    return "interactive" if parts[:1] == ("interactive",) else "scenarios"
 
 
 def set_of(doc):

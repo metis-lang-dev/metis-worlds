@@ -289,6 +289,20 @@ links' approach and outgoing lanes)."""
     return sorted(out, key=lambda g: g["lanes"])
 
 
+def plain_header(path):
+    """Take out the comment netconvert and commonroad-sumo put on top: a date and the paths of the machine that converted, nothing
+    of the net. Without it a conversion is the same bytes on every machine."""
+    import re
+    text = Path(path).read_text()
+    Path(path).write_text(re.sub(r"\A(<\?xml[^>]*\?>)\s*<!-- generated on .*?-->\s*", r"\1\n\n", text, count=1, flags=re.S))
+
+
+def source_path(src, root):
+    """The scenario file as cr.json and the card name it: relative to the checkouts' root; a file elsewhere by its name."""
+    src, root = Path(src).resolve(), Path(root).resolve()
+    return str(src.relative_to(root)) if src.is_relative_to(root) else src.name
+
+
 def net_offset(net_xml):
     import xml.etree.ElementTree as ET
     for _, el in ET.iterparse(net_xml, events=("start",)):
@@ -353,10 +367,10 @@ def convert(sid, root=ROOT, cache=CACHE, force=False):
     src = find(sid, root)
     sid = src.name[:-len(".cr.xml")] if src.name.endswith(".cr.xml") else src.stem
     with lock(cache, sid):
-        return _convert(src, sid, cache, force)
+        return _convert(src, sid, cache, force, root)
 
 
-def _convert(src, sid, cache, force):
+def _convert(src, sid, cache, force, root=ROOT):
     out = cache / sid
     meta, h = out / "cr.json", sha256(src)
     if not force and meta.is_file():
@@ -385,7 +399,7 @@ def _convert(src, sid, cache, force):
     net = produced_net(out, sid)
     if net is None:
         raise SystemExit("cr_convert: %s: the map converter wrote no .net.xml in %s" % (sid, out))
-    doc = {"version": CR_JSON_VERSION, "id": sid, "source": str(src), "sha256": h, "dt": float(sc.dt),
+    doc = {"version": CR_JSON_VERSION, "id": sid, "source": source_path(src, root), "sha256": h, "dt": float(sc.dt),
            "net": net, "net_offset": net_offset(str(out / net)), "converter": {"commonroad-sumo": _ver("commonroad-sumo"),
            "commonroad-io": _ver("commonroad-io"), "highway_mode": conf.highway_mode, "country": conf.country_id.value},
            "tags": sorted(t.value for t in (sc.tags or ())), "edges": {str(k): v for k, v in conv.lanes_dict.items()},
@@ -400,6 +414,8 @@ def _convert(src, sid, cache, force):
            "lanelet_lane": {str(k): str(v) for k, v in conv.lanelet_id2lane_id.items()}}
     doc["right_before_left"] = right_before_left(out, net, doc)       # the scenario's priority, not the converter's
     doc["foe_gaps"] = foe_gaps(str(out / net))                          # on the final net (after the priority patch)
+    for f in [out / net, *out.glob("*.sumo.cfg")]:
+        plain_header(f)
     meta.write_text(json.dumps(doc))
     return out
 
@@ -451,4 +467,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if "PYTHONHASHSEED" not in os.environ:             # commonroad-sumo picks a merged edge's type by a set's order: one seed, one net
+        os.execve(sys.executable, [sys.executable] + sys.argv, dict(os.environ, PYTHONHASHSEED="0"))
     main()
