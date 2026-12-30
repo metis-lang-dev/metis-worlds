@@ -5,9 +5,9 @@ title: CommonRoad CHN_Sha-6_8_I-1-1 (interactive / SUMO)
 source:
   suite: commonroad
   type: interactive/SUMO
-  code: /bigdata/datasets/commonroad/scenarios/scenarios/interactive/SUMO/CHN_Sha-6_8_I-1-1/CHN_Sha-6_8_I-1-1.cr.xml
-  pin: commonroad-interactive-scenarios 749e342013cc069980039fa91ba587f62993aaaf
-  license: CommonRoad interactive scenarios, BSD 3-Clause License, Copyright (c) 2023 Technical University of Munich
+  code: scenarios/scenarios/interactive/SUMO/CHN_Sha-6_8_I-1-1/CHN_Sha-6_8_I-1-1.cr.xml
+  pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+  license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
   tags:
   - comfort
   - intersection

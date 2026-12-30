@@ -7,8 +7,8 @@ source:
   type: DEU_Frankfurt-74_11_I-1
   set: interactive
   code: scenarios/scenarios/interactive/SUMO/DEU_Frankfurt-74_11_I-1/DEU_Frankfurt-74_11_I-1.cr.xml
-  pin: commonroad-interactive-scenarios 749e342013cc
-  license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) Technical University of Munich (TUM CPS); see NOTICE
+  pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+  license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
   tags:
   - highway
 patches: []

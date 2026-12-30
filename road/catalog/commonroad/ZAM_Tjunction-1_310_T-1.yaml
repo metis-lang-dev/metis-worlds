@@ -7,8 +7,8 @@ source:
   type: ZAM_Tjunction-1_310_T-1
   set: recorded
   code: scenarios/scenarios/recorded/hand-crafted/ZAM_Tjunction-1_310_T-1.xml
-  pin: commonroad-scenarios 2416dc27faf3
-  license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) Technical University of Munich (TUM CPS); see NOTICE
+  pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+  license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
   tags:
   - intersection
   - oncoming_traffic

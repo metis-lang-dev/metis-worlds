@@ -5,7 +5,7 @@ title: CommonRoad USA_Peach-4_3_T-1 (recorded / NGSIM)
 source:
   suite: commonroad
   type: recorded/NGSIM
-  code: /bigdata/datasets/commonroad/scenarios/scenarios/recorded/NGSIM/Peachtree/USA_Peach-4_3_T-1.xml
+  code: scenarios/scenarios/recorded/NGSIM/Peachtree/USA_Peach-4_3_T-1.xml
   pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
   license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
   tags:

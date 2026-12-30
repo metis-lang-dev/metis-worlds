@@ -5,9 +5,9 @@ title: CommonRoad BEL_Putte-14_1_I-1-1 (interactive / scenario-factory)
 source:
   suite: commonroad
   type: interactive/scenario-factory
-  code: /bigdata/datasets/commonroad/scenarios/scenarios/interactive/scenario-factory/BEL_Putte-14_1_I-1-1/BEL_Putte-14_1_I-1-1.cr.xml
-  pin: commonroad-interactive-scenarios 749e342013cc069980039fa91ba587f62993aaaf
-  license: CommonRoad interactive scenarios, BSD 3-Clause License, Copyright (c) 2023 Technical University of Munich
+  code: scenarios/scenarios/interactive/scenario-factory/BEL_Putte-14_1_I-1-1/BEL_Putte-14_1_I-1-1.cr.xml
+  pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+  license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
   tags:
   - critical
   - simulated

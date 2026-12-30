@@ -1,51 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-11-06 02:57:30 by Eclipse SUMO netconvert Version 1.18.0
-<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
-
-    <input>
-        <node-files value="/home/axadmin/repo/perotheia-packages/.worlds/cr-cache/ZAM_Tjunction-1_200_I-1-1/ZAM_Tjunction-1_200_I-1.nod.xml"/>
-        <edge-files value="/home/axadmin/repo/perotheia-packages/.worlds/cr-cache/ZAM_Tjunction-1_200_I-1-1/ZAM_Tjunction-1_200_I-1.edg.xml"/>
-        <connection-files value="/home/axadmin/repo/perotheia-packages/.worlds/cr-cache/ZAM_Tjunction-1_200_I-1-1/ZAM_Tjunction-1_200_I-1.con.xml"/>
-        <tllogic-files value="/home/axadmin/repo/perotheia-packages/.worlds/cr-cache/ZAM_Tjunction-1_200_I-1-1/ZAM_Tjunction-1_200_I-1.tll.xml"/>
-        <type-files value="/home/axadmin/repo/perotheia-packages/.worlds/cr-cache/ZAM_Tjunction-1_200_I-1-1/ZAM_Tjunction-1_200_I-1.typ.xml"/>
-    </input>
-
-    <output>
-        <output-file value="/home/axadmin/repo/perotheia-packages/.worlds/cr-cache/ZAM_Tjunction-1_200_I-1-1/ZAM_Tjunction-1_200_I-1.net.xml"/>
-    </output>
-
-    <processing>
-        <geometry.remove.keep-edges.explicit value="true"/>
-        <geometry.remove.min-length value="0.0"/>
-        <geometry.avoid-overlap value="true"/>
-        <offset.disable-normalization value="true"/>
-    </processing>
-
-    <tls_building>
-        <tls.guess-signals value="true"/>
-        <tls.green.time value="50"/>
-        <tls.yellow.time value="10"/>
-        <tls.red.time value="50"/>
-        <tls.allred.time value="50"/>
-        <tls.left-green.time value="50"/>
-        <tls.crossing-min.time value="50"/>
-        <tls.crossing-clearance.time value="50"/>
-        <tls.group-signals value="true"/>
-    </tls_building>
-
-    <junctions>
-        <no-turnarounds value="true"/>
-        <junctions.internal-link-detail value="20"/>
-    </junctions>
-
-    <random_number>
-        <seed value="1234"/>
-    </random_number>
-
-</configuration>
--->
-
 <net version="1.16" junctionCornerDetail="5" junctionLinkDetail="20" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
 
     <location netOffset="0.00,0.00" convBoundary="-131.99,-36.65,100.51,183.01" origBoundary="-131.99,-36.65,100.51,183.01" projParameter="!"/>
