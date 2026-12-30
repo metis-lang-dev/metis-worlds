@@ -16,6 +16,18 @@ jobs:
         run: |
           python -m pip install -q -e libs/semantic-world pytest
           python -m pytest -q libs/semantic-world/tests
+  # The scenario catalog's origins: no scenario without a source, a licence, a hash and a NOTICE; no generated file changed by hand
+  scenario-origins:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install -q pyyaml pytest
+          python road/tools/scenario_origin.py check
+          python -m pytest -q road/tests/test_scenario_origin.py
   # semantic-world's Go (go/: the neutral world, semworld): its tests and the guard that it stays neutral. The home,
   # building maps and the replay tool are Nina's, in nina-ai-dev/nina-home since nina-split step 8 (2026-12-22), and
   # place's closures against the wayfinding ontology are tested there.

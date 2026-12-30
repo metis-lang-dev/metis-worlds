@@ -1,9 +1,12 @@
 # CommonRoad scenarios in the road world: terms and pins (commonroad-world s-9b7591fb, step 1)
 
-The road world runs CommonRoad scenarios FROM A CHECKOUT, outside every repo (`$COMMONROAD_ROOT`), as CARLA's big towns
-are built and kept untracked. Nothing of CommonRoad's (a scenario file, a converted net, a route, a picture) is
-committed to any repo here, ever: the checkout is outside, the conversion cache is `../.worlds/cr-cache/` (COMMONROAD_CACHE, outside every repo), and
-only the pins (below, in `road/setup-commonroad.sh`) and this note are tracked.
+The road world runs any CommonRoad scenario from a checkout outside the repository (`$COMMONROAD_ROOT`), converted into the untracked
+cache `../.worlds/cr-cache/` (COMMONROAD_CACHE). The pins are below and in `road/setup-commonroad.sh`.
+
+192 converted scenarios ARE committed, in `road/catalog/commonroad/` (the owner allowed it on 2026-11-06; this note said until 2026-12-30 that nothing
+ever is). They are derived files: a SUMO net, `cr.json` and the obstacles' trajectories. The original XML files are not committed; `road/catalog/inventory.csv`
+has the hash, repository, commit and path of each. Each directory has a NOTICE with the authors, the source, the changes and the licence text.
+`road/tools/scenario_origin.py check` refuses a scenario without them. How to rebuild one: `road/catalog/README.md`.
 
 ## The repositories and their pins
 
@@ -44,14 +47,24 @@ LICENSE` is the same BSD 3-Clause text, Copyright (c) 2023, the same professorsh
 What that means here:
 - **Use, conversion and a cached derived net are permitted.** Running a scenario, converting it to a SUMO net and
   routes, and keeping the result in the untracked cache is use and modification for ourselves, not a redistribution.
-- **Nothing is redistributed, so no notice is owed in a repo.** Should a derived file ever be shipped (a fixture in a
-  repo, an image in a release), it must carry the copyright notice, the conditions and the disclaimer above. This
-  subject ships none.
+- **The committed cards are a redistribution of modified files**, so each carries the copyright notice, the conditions and the disclaimer (its
+  NOTICE). An image or a release that contains them must carry them too.
 - **No endorsement:** the TUM / CommonRoad names are not used to promote anything built here.
-- **CI:** a test may fetch the two fixture scenarios from the pinned commit at run time (use, not redistribution);
-  they are never committed.
-- **The NGSIM-derived scenarios:** NGSIM is a public U.S. DOT (FHWA) dataset; the repository's BSD terms cover the
-  files as distributed.
+- **CI:** a test may fetch the two fixture scenarios from the pinned commit at run time (use, not redistribution).
+- **The data behind the scenarios** has terms of its own, which the BSD text does not mention. All 192 cards are from `commonroad-scenarios`; none
+  is from INTERACTION, highD or a like data set. The files name as their source:
+
+| source named in the file (the NGSIM files name OpenStreetMap too) | cards | terms found | open |
+|---|---|---|---|
+| OpenStreetMap (maps) | 120 | ODbL 1.0: credit, and share-alike for a derived database | is a converted map a derived database that must stay under ODbL? |
+| NGSIM (US-101, Lankershim, Peachtree; trajectories) | 13 | CC BY-SA 3.0 in the data portal's licence field: credit, share-alike | does share-alike reach the converted trajectories? |
+| Ko-HAF (motorway maps) | 17 | none found | ask TUM |
+| Technische Hochschule Ingolstadt (bicycle data) | 2 | none found | ask TUM |
+| Bing Maps | 5 | not checked | ask TUM |
+| BMW CAR@TUM | 2 | none found | ask TUM |
+| hand-crafted or synthesised, no outside data named | 46 | BSD-3-Clause alone | - |
+
+  Whether TUM's BSD licence settles these terms for the derived files is a question for the owner. Nothing was removed.
 
 ## The Python packages: the CONVERSION venv (the architect's ruling, 2026-11-05)
 
