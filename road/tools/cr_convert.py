@@ -378,6 +378,8 @@ def _convert(src, sid, cache, force, root=ROOT):
         if old.get("version") == CR_JSON_VERSION and old.get("sha256") == h and (out / old["net"]).is_file():
             return out
     out.mkdir(parents=True, exist_ok=True)
+    for f in [*out.glob("*.net.xml"), *out.glob("*.sumo.cfg")]:       # produced_net takes ID.net.xml when it is there: an old one would stay
+        f.unlink()
     sc, pps, lenient = read_lenient(src)
     from commonroad_sumo.cr2sumo.map_converter.map_converter import CR2SumoMapConverter, CR2SumoMapConverterConfig
     conf = CR2SumoMapConverterConfig.from_scenario(sc)
