@@ -1,0 +1,646 @@
+Reason: written by hand on 2026-11-06, before the importer existed, as the case of the frozen obstacles (interactive traffic that SUMO drives). Kept because its verdict was measured with it.
+Known fault: ego.goal.time is in steps here; the card format asks for seconds from the start (a tenth of these numbers).
+
+--- a/DEU_Frankfurt-74_11_I-1.yaml
++++ b/DEU_Frankfurt-74_11_I-1.yaml
+@@ -1,10 +1,11 @@
+ card: 2
+ set: working
+ scenario: DEU_Frankfurt-74_11_I-1
+-title: CommonRoad DEU_Frankfurt-74_11_I-1 (interactive / SUMO)
++title: interactive Frankfurt traffic driven by SUMO from its initial states (the frozen-obstacle case)
+ source:
+   suite: commonroad
+-  type: interactive/SUMO
++  type: DEU_Frankfurt-74_11_I-1
++  set: interactive
+   code: scenarios/scenarios/interactive/SUMO/DEU_Frankfurt-74_11_I-1/DEU_Frankfurt-74_11_I-1.cr.xml
+   pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+   license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
+@@ -12,8 +13,9 @@
+   - highway
+ patches: []
+ tags:
++- following
++- lane-keeping
+ - route-following
+-- speed-limit
+ exercises: responder brake_lon, planner keep_lead
+ map:
+   net: catalog/commonroad/DEU_Frankfurt-74_11_I-1/DEU_Frankfurt-74_11_I-1.net.xml
+@@ -21,553 +23,231 @@
+ dt: 0.1
+ ticks: 1500
+ ego:
+-  v: 25.362
++  v: 25.3617
+   at:
+-    lane: '1455_0'
+-    s: 133.24
+-  route:
+-  - '1455'
+-  - '964'
++    x: 471735.7318
++    y: 5545069.8738
++    heading: -0.1787
+   goal:
+-    region:
+-      lanelets:
+-      - 964
++    lanelets:
++    - 964
+     time:
+-    - 19.9
+-    - 20.0
+-exerciser:
+-  skip: 'a CommonRoad map: the exerciser has no net of its own'
++    - 199.0
++    - 200.0
++    region: 'data: planning[0].goals[0].polygons'
+ actors:
+ - id: cr30094
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471872.1931
+-    y: 5545045.0959
+-    heading: -0.2187
+-  v: 23.9028
+   mode: model
++  trajectory: 'data: obstacles[id=30094]'
+ - id: cr30095
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471872.7034
+-    y: 5545052.6363
+-    heading: -0.1779
+-  v: 15.0229
+   mode: model
++  trajectory: 'data: obstacles[id=30095]'
+ - id: cr30096
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471790.2569
+-    y: 5544849.6869
+-    heading: 1.6978
+-  v: 22.4912
+   mode: model
++  trajectory: 'data: obstacles[id=30096]'
+ - id: cr30097
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471800.7574
+-    y: 5544807.097
+-    heading: 1.8905
+-  v: 24.5758
+   mode: model
++  trajectory: 'data: obstacles[id=30097]'
+ - id: cr30098
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471764.2253
+-    y: 5545072.2183
+-    heading: -0.18
+-  v: 22.2588
+   mode: model
++  trajectory: 'data: obstacles[id=30098]'
+ - id: cr30099
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471703.382
+-    y: 5545075.6887
+-    heading: -0.1761
+-  v: 25.2541
+   mode: model
++  trajectory: 'data: obstacles[id=30099]'
+ - id: cr30100
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471732.8512
+-    y: 5545077.9462
+-    heading: -0.1804
+-  v: 22.3407
+   mode: model
++  trajectory: 'data: obstacles[id=30100]'
+ - id: cr30101
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471812.5074
+-    y: 5544774.5191
+-    heading: 1.9694
+-  v: 24.6195
+   mode: model
++  trajectory: 'data: obstacles[id=30101]'
+ - id: cr30102
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471827.5158
+-    y: 5544746.4273
+-    heading: 2.1325
+-  v: 23.701
+   mode: model
++  trajectory: 'data: obstacles[id=30102]'
+ - id: cr30103
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471700.2545
+-    y: 5545083.8786
+-    heading: -0.1794
+-  v: 22.7284
+   mode: model
++  trajectory: 'data: obstacles[id=30103]'
+ - id: cr30104
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471670.4652
+-    y: 5545081.5809
+-    heading: -0.1763
+-  v: 25.2455
+   mode: model
++  trajectory: 'data: obstacles[id=30104]'
+ - id: cr30105
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471669.5757
+-    y: 5545089.4008
+-    heading: -0.1732
+-  v: 22.8176
+   mode: model
++  trajectory: 'data: obstacles[id=30105]'
+ - id: cr30106
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471640.0304
+-    y: 5545094.5402
+-    heading: -0.1685
+-  v: 22.667
+   mode: model
++  trajectory: 'data: obstacles[id=30106]'
+ - id: cr30107
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471847.4992
+-    y: 5544719.077
+-    heading: 2.2894
+-  v: 24.0243
+   mode: model
++  trajectory: 'data: obstacles[id=30107]'
+ - id: cr30108
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471638.9606
+-    y: 5545087.1757
+-    heading: -0.1731
+-  v: 25.1718
+   mode: model
++  trajectory: 'data: obstacles[id=30108]'
+ - id: cr30109
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471610.4484
+-    y: 5545099.5257
+-    heading: -0.1622
+-  v: 22.379
+   mode: model
++  trajectory: 'data: obstacles[id=30109]'
+ - id: cr30110
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471869.7963
+-    y: 5544696.2978
+-    heading: 2.4021
+-  v: 23.949
+   mode: model
++  trajectory: 'data: obstacles[id=30110]'
+ - id: cr30111
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471579.1647
+-    y: 5545104.5769
+-    heading: -0.1557
+-  v: 22.6803
+   mode: model
++  trajectory: 'data: obstacles[id=30111]'
+ - id: cr30112
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471542.9121
+-    y: 5545110.2256
+-    heading: -0.1521
+-  v: 23.9264
+   mode: model
++  trajectory: 'data: obstacles[id=30112]'
+ - id: cr30113
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471498.8885
+-    y: 5545116.7183
+-    heading: -0.1411
+-  v: 23.7764
+   mode: model
++  trajectory: 'data: obstacles[id=30113]'
+ - id: cr30114
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471606.7958
+-    y: 5545092.6788
+-    heading: -0.1649
+-  v: 25.2243
+   mode: model
++  trajectory: 'data: obstacles[id=30114]'
+ - id: cr30115
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471465.1554
+-    y: 5545121.4273
+-    heading: -0.1358
+-  v: 20.8819
+   mode: model
++  trajectory: 'data: obstacles[id=30115]'
+ - id: cr30116
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471836.0892
+-    y: 5545051.7399
+-    heading: -0.1764
+-  v: 24.8577
+   mode: model
++  trajectory: 'data: obstacles[id=30116]'
+ - id: cr30117
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471576.7957
+-    y: 5545097.5057
+-    heading: -0.1559
+-  v: 24.6038
+   mode: model
++  trajectory: 'data: obstacles[id=30117]'
+ - id: cr30118
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471896.6326
+-    y: 5544673.3068
+-    heading: 2.4467
+-  v: 24.4582
+   mode: model
++  trajectory: 'data: obstacles[id=30118]'
+ - id: cr30119
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471918.6408
+-    y: 5544655.9846
+-    heading: 2.5133
+-  v: 23.4311
+   mode: model
++  trajectory: 'data: obstacles[id=30119]'
+ - id: cr30120
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471432.1651
+-    y: 5545125.8896
+-    heading: -0.1315
+-  v: 16.8559
+   mode: model
++  trajectory: 'data: obstacles[id=30120]'
+ - id: cr30121
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471941.0139
+-    y: 5544640.4247
+-    heading: 2.5669
+-  v: 22.4287
+   mode: model
++  trajectory: 'data: obstacles[id=30121]'
+ - id: cr30122
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471963.9626
+-    y: 5544626.362
+-    heading: 2.6171
+-  v: 21.5821
+   mode: model
++  trajectory: 'data: obstacles[id=30122]'
+ - id: cr30123
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471802.0315
+-    y: 5545057.9024
+-    heading: -0.1793
+-  v: 25.1321
+   mode: model
++  trajectory: 'data: obstacles[id=30123]'
+ - id: cr30124
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471408.3555
+-    y: 5545128.9729
+-    heading: -0.1274
+-  v: 14.2541
+   mode: model
++  trajectory: 'data: obstacles[id=30124]'
+ - id: cr30125
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471989.3418
+-    y: 5544612.7282
+-    heading: 2.6783
+-  v: 21.5209
+   mode: model
++  trajectory: 'data: obstacles[id=30125]'
+ - id: cr30126
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 472018.2234
+-    y: 5544599.343
+-    heading: 2.7525
+-  v: 21.9823
+   mode: model
++  trajectory: 'data: obstacles[id=30126]'
+ - id: cr30127
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 472045.4189
+-    y: 5544589.8941
+-    heading: 2.8418
+-  v: 19.1156
+   mode: model
++  trajectory: 'data: obstacles[id=30127]'
+ - id: cr30128
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 472071.3852
+-    y: 5544583.3174
+-    heading: 2.9413
+-  v: 15.7778
+   mode: model
++  trajectory: 'data: obstacles[id=30128]'
+ - id: cr30129
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471389.0597
+-    y: 5545131.3459
+-    heading: -0.1184
+-  v: 11.3876
+   mode: model
++  trajectory: 'data: obstacles[id=30129]'
+ - id: cr30130
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471768.7212
+-    y: 5545063.9174
+-    heading: -0.178
+-  v: 25.3792
+   mode: model
++  trajectory: 'data: obstacles[id=30130]'
+ - id: cr30131
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471535.8727
+-    y: 5545103.8909
+-    heading: -0.1514
+-  v: 26.1936
+   mode: model
++  trajectory: 'data: obstacles[id=30131]'
+ - id: cr30132
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471511.3798
+-    y: 5545107.4981
+-    heading: -0.1445
+-  v: 24.3816
+   mode: model
++  trajectory: 'data: obstacles[id=30132]'
+ - id: cr30133
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471373.251
+-    y: 5545133.2144
+-    heading: -0.1134
+-  v: 8.2106
+   mode: model
++  trajectory: 'data: obstacles[id=30133]'
+ - id: cr30134
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471362.491
+-    y: 5545134.4308
+-    heading: -0.1112
+-  v: 4.549
+   mode: model
++  trajectory: 'data: obstacles[id=30134]'
+ - id: cr30135
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471487.4777
+-    y: 5545110.9358
+-    heading: -0.1382
+-  v: 22.8233
+   mode: model
++  trajectory: 'data: obstacles[id=30135]'
+ - id: cr30136
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471462.1285
+-    y: 5545114.4218
+-    heading: -0.1308
+-  v: 21.4804
+   mode: model
++  trajectory: 'data: obstacles[id=30136]'
+ - id: cr30137
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471837.5862
+-    y: 5545058.9684
+-    heading: -0.178
+-  v: 18.2524
+   mode: model
++  trajectory: 'data: obstacles[id=30137]'
+ - id: cr30138
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471436.8274
+-    y: 5545117.789
+-    heading: -0.13
+-  v: 20.5875
+   mode: model
++  trajectory: 'data: obstacles[id=30138]'
+ - id: cr30139
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 472091.4713
+-    y: 5544579.8757
+-    heading: 3.0075
+-  v: 12.8901
+   mode: model
++  trajectory: 'data: obstacles[id=30139]'
+ - id: cr30140
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471413.6871
+-    y: 5545120.7675
+-    heading: -0.1261
+-  v: 17.3871
+   mode: model
++  trajectory: 'data: obstacles[id=30140]'
+ - id: cr30141
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471393.0987
+-    y: 5545123.2871
+-    heading: -0.117
+-  v: 13.6716
+   mode: model
++  trajectory: 'data: obstacles[id=30141]'
+ - id: cr30142
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 472108.2773
+-    y: 5544577.9799
+-    heading: 3.0501
+-  v: 9.2561
+   mode: model
++  trajectory: 'data: obstacles[id=30142]'
+ - id: cr30143
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471798.8304
+-    y: 5545065.9324
+-    heading: -0.1796
+-  v: 21.0993
+   mode: model
++  trajectory: 'data: obstacles[id=30143]'
+ - id: cr30144
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471376.6308
+-    y: 5545125.2041
+-    heading: -0.1146
+-  v: 10.1835
+   mode: model
++  trajectory: 'data: obstacles[id=30144]'
+ - id: cr30145
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 472120.2872
+-    y: 5544576.954
+-    heading: 3.0608
+-  v: 5.8904
+   mode: model
++  trajectory: 'data: obstacles[id=30145]'
+ - id: cr30146
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 471364.6546
+-    y: 5545126.5608
+-    heading: -0.1112
+-  v: 6.5193
+   mode: model
++  trajectory: 'data: obstacles[id=30146]'
+ expect:
+   goal: true
+   collisions: 0

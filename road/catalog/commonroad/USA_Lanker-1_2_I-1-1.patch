@@ -1,0 +1,580 @@
+Reason: written by hand on 2026-11-06, before the importer existed, as the case of a start inside a junction. Kept because its verdict was measured with it.
+Known fault: ego.goal.time is in steps here; the card format asks for seconds from the start (a tenth of these numbers).
+
+--- a/USA_Lanker-1_2_I-1-1.yaml
++++ b/USA_Lanker-1_2_I-1-1.yaml
+@@ -1,10 +1,11 @@
+ card: 2
+ set: working
+ scenario: USA_Lanker-1_2_I-1-1
+-title: CommonRoad USA_Lanker-1_2_I-1-1 (interactive / NGSIM)
++title: an NGSIM Lankershim start inside the intersection (the junction-start case)
+ source:
+   suite: commonroad
+-  type: interactive/NGSIM
++  type: USA_Lanker-1_2_I-1-1
++  set: interactive
+   code: scenarios/scenarios/interactive/NGSIM/Lankershim/USA_Lanker-1_2_I-1-1/USA_Lanker-1_2_I-1-1.cr.xml
+   pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+   license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
+@@ -19,10 +20,7 @@
+ patches: []
+ tags:
+ - junction-priority
+-- oncoming-pass
+ - route-following
+-- speed-limit
+-- turning-left
+ exercises: planner route_lane; the start on the lane leading in
+ map:
+   net: catalog/commonroad/USA_Lanker-1_2_I-1-1/USA_Lanker-1_2_I-1-1.net.xml
+@@ -30,500 +28,191 @@
+ dt: 0.1
+ ticks: 1500
+ ego:
+-  v: 5.846
++  v: 5.8461
+   at:
+-    lane: '3450_4'
+-    s: 23.49
+-  route:
+-  - '3450'
+-  - '3495'
++    x: 0.0
++    y: 0.0
++    heading: -2.0334
+   goal:
+-    region:
+-      polygons:
+-      - - - 8.9126
+-          - -30.3024
+-        - - 9.8235
+-          - -28.561
+-        - - 12.0872
+-          - -29.7452
+-        - - 11.1763
+-          - -31.4866
+-        - - 8.9126
+-          - -30.3024
+     time:
+-    - 4.4
+-    - 5.4
++    - 44.0
++    - 54.0
+     v:
+     - 5.9794
+     - 11.9794
+     heading:
+     - -0.5839
+     - -0.4094
+-exerciser:
+-  skip: 'a CommonRoad map: the exerciser has no net of its own'
++    region: 'data: planning[0].goals[0].polygons'
+ actors:
+ - id: cr1314
+   kind: car
+-  length: 4.9682
+-  width: 2.2555
+-  at:
+-    x: 3.9853
+-    y: 8.7894
+-    heading: -2.0042
+-  v: 3.3467
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1314.jsonl
++  trajectory: 'data: obstacles[id=1314]'
+ - id: cr1316
+   kind: car
+-  length: 4.633
+-  width: 2.1946
+-  at:
+-    x: 8.1109
+-    y: 16.2752
+-    heading: -2.0032
+-  v: 1.7587
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1316.jsonl
++  trajectory: 'data: obstacles[id=1316]'
+ - id: cr1329
+   kind: car
+-  length: 5.6998
+-  width: 2.2555
+-  at:
+-    x: 14.6288
+-    y: 29.7653
+-    heading: -1.9756
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1329.jsonl
++  trajectory: 'data: obstacles[id=1329]'
+ - id: cr1332
+   kind: car
+-  length: 4.3282
+-  width: 2.2555
+-  at:
+-    x: 20.1941
+-    y: 41.4074
+-    heading: -2.0019
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1332.jsonl
++  trajectory: 'data: obstacles[id=1332]'
+ - id: cr1408
+   kind: car
+-  length: 4.8768
+-  width: 2.1336
+-  at:
+-    x: 11.4889
+-    y: 24.234
+-    heading: -2.0021
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1408.jsonl
++  trajectory: 'data: obstacles[id=1408]'
+ - id: cr1432
+   kind: car
+-  length: 5.6083
+-  width: 2.1946
+-  at:
+-    x: 17.5819
+-    y: 35.2673
+-    heading: -2.0018
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1432.jsonl
++  trajectory: 'data: obstacles[id=1432]'
+ - id: cr1434
+   kind: car
+-  length: 5.395
+-  width: 2.3165
+-  at:
+-    x: 3.1071
+-    y: -1.487
+-    heading: -1.6894
+-  v: 6.9525
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1434.jsonl
++  trajectory: 'data: obstacles[id=1434]'
+ - id: cr1437
+   kind: car
+-  length: 4.2367
+-  width: 2.3165
+-  at:
+-    x: 12.3521
+-    y: 17.9202
+-    heading: -2.0029
+-  v: 0.4054
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1437.jsonl
++  trajectory: 'data: obstacles[id=1437]'
+ - id: cr1443
+   kind: car
+-  length: 4.9378
+-  width: 2.1946
+-  at:
+-    x: 7.9977
+-    y: 10.0041
+-    heading: -2.0011
+-  v: 3.6424
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1443.jsonl
++  trajectory: 'data: obstacles[id=1443]'
+ - id: cr1458
+   kind: car
+-  length: 4.2062
+-  width: 2.2555
+-  at:
+-    x: -4.3831
+-    y: 11.7027
+-    heading: -2.0289
+-  v: 0.2896
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1458.jsonl
++  trajectory: 'data: obstacles[id=1458]'
+ - id: cr1463
+   kind: car
+-  length: 4.9378
+-  width: 2.1946
+-  at:
+-    x: -1.3396
+-    y: 18.1949
+-    heading: -2.0288
+-  v: 0.192
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1463.jsonl
++  trajectory: 'data: obstacles[id=1463]'
+ - id: cr1479
+   kind: car
+-  length: 4.7854
+-  width: 2.1946
+-  at:
+-    x: 15.2438
+-    y: 23.5358
+-    heading: -2.0338
+-  v: 0.5669
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1479.jsonl
++  trajectory: 'data: obstacles[id=1479]'
+ - id: cr1485
+   kind: car
+-  length: 6.4313
+-  width: 2.1946
+-  at:
+-    x: -0.2886
+-    y: 7.1972
+-    heading: -2.0257
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1485.jsonl
++  trajectory: 'data: obstacles[id=1485]'
+ - id: cr1487
+   kind: car
+-  length: 4.633
+-  width: 2.2555
+-  at:
+-    x: -1.685
+-    y: 10.3246
+-    heading: -2.0467
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1487.jsonl
++  trajectory: 'data: obstacles[id=1487]'
+ - id: cr1489
+   kind: car
+-  length: 4.7244
+-  width: 2.2555
+-  at:
+-    x: 0.8399
+-    y: 15.3343
+-    heading: -2.0467
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1489.jsonl
++  trajectory: 'data: obstacles[id=1489]'
+ - id: cr1492
+   kind: car
+-  length: 4.3891
+-  width: 2.2555
+-  at:
+-    x: 3.2087
+-    y: 14.0678
+-    heading: -2.042
+-  v: 0.1646
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1492.jsonl
++  trajectory: 'data: obstacles[id=1492]'
+ - id: cr1494
+   kind: car
+-  length: 4.633
+-  width: 1.9812
+-  at:
+-    x: -8.6465
+-    y: -38.9926
+-    heading: 1.1256
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1494.jsonl
++  trajectory: 'data: obstacles[id=1494]'
+ - id: cr1495
+   kind: car
+-  length: 4.8768
+-  width: 2.2555
+-  at:
+-    x: 6.6569
+-    y: 20.9437
+-    heading: -2.0255
+-  v: 0.1158
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1495.jsonl
++  trajectory: 'data: obstacles[id=1495]'
+ - id: cr1496
+   kind: car
+-  length: 4.572
+-  width: 2.3165
+-  at:
+-    x: 7.3141
+-    y: 28.1217
+-    heading: -2.0338
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1496.jsonl
++  trajectory: 'data: obstacles[id=1496]'
+ - id: cr1497
+   kind: car
+-  length: 4.7244
+-  width: 1.9812
+-  at:
+-    x: -9.1277
+-    y: -25.2003
+-    heading: 1.6618
+-  v: 4.6055
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1497.jsonl
++  trajectory: 'data: obstacles[id=1497]'
+ - id: cr1501
+   kind: car
+-  length: 4.2672
+-  width: 2.2555
+-  at:
+-    x: 11.4171
+-    y: 30.6237
+-    heading: -2.0324
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1501.jsonl
++  trajectory: 'data: obstacles[id=1501]'
+ - id: cr1504
+   kind: car
+-  length: 4.2062
+-  width: 2.2555
+-  at:
+-    x: 3.2195
+-    y: 21.157
+-    heading: -2.0191
+-  v: 0.2743
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1504.jsonl
++  trajectory: 'data: obstacles[id=1504]'
+ - id: cr1505
+   kind: car
+-  length: 5.273
+-  width: 2.1946
+-  at:
+-    x: 1.6628
+-    y: 24.3834
+-    heading: -2.0191
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1505.jsonl
++  trajectory: 'data: obstacles[id=1505]'
+ - id: cr1508
+   kind: car
+-  length: 4.2977
+-  width: 2.1946
+-  at:
+-    x: 14.2125
+-    y: 35.6771
+-    heading: -2.0324
+-  v: 0.0
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1508.jsonl
++  trajectory: 'data: obstacles[id=1508]'
+ - id: cr1509
+   kind: car
+-  length: 4.9378
+-  width: 2.1946
+-  at:
+-    x: 14.3229
+-    y: 42.5035
+-    heading: -2.0016
+-  v: 5.7455
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1509.jsonl
++  trajectory: 'data: obstacles[id=1509]'
+ - id: cr1513
+   kind: car
+-  length: 4.2367
+-  width: 2.1031
+-  at:
+-    x: -5.6647
+-    y: -40.2428
+-    heading: 1.0972
+-  v: 0.0
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1513.jsonl
++  trajectory: 'data: obstacles[id=1513]'
+ - id: cr1515
+   kind: car
+-  length: 3.9319
+-  width: 2.0726
+-  at:
+-    x: -10.8444
+-    y: -36.2137
+-    heading: 1.1137
+-  v: 0.1615
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1515.jsonl
++  trajectory: 'data: obstacles[id=1515]'
+ - id: cr1519
+   kind: car
+-  length: 4.8463
+-  width: 2.0422
+-  at:
+-    x: -8.9305
+-    y: -46.6914
+-    heading: 1.098
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1519.jsonl
++  trajectory: 'data: obstacles[id=1519]'
+ - id: cr1520
+   kind: car
+-  length: 4.633
+-  width: 2.2555
+-  at:
+-    x: 6.5413
+-    y: 33.3826
+-    heading: -2.0439
+-  v: 2.6914
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1520.jsonl
++  trajectory: 'data: obstacles[id=1520]'
+ - id: cr1526
+   kind: car
+-  length: 4.7244
+-  width: 2.1336
+-  at:
+-    x: 11.9284
+-    y: 3.5256
+-    heading: 1.1352
+-  v: 4.7915
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1526.jsonl
++  trajectory: 'data: obstacles[id=1526]'
+ - id: cr1529
+   kind: car
+-  length: 4.9378
+-  width: 2.1946
+-  at:
+-    x: 11.0328
+-    y: 43.2286
+-    heading: -1.9554
+-  v: 5.4986
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1529.jsonl
++  trajectory: 'data: obstacles[id=1529]'
+ - id: cr1535
+   kind: car
+-  length: 3.871
+-  width: 2.0422
+-  at:
+-    x: -14.2426
+-    y: -56.5254
+-    heading: 1.1067
+-  v: 0.0
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1535.jsonl
++  trajectory: 'data: obstacles[id=1535]'
+ - id: cr1542
+   kind: car
+-  length: 4.9073
+-  width: 2.0726
+-  at:
+-    x: -16.7005
+-    y: -63.073
+-    heading: 1.1067
+-  v: 0.1128
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1542.jsonl
++  trajectory: 'data: obstacles[id=1542]'
+ - id: cr1546
+   kind: car
+-  length: 4.8768
+-  width: 2.1336
+-  at:
+-    x: 25.5268
+-    y: 25.3002
+-    heading: 1.1015
+-  v: 9.333
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1546.jsonl
++  trajectory: 'data: obstacles[id=1546]'
+ - id: cr1547
+   kind: car
+-  length: 4.8768
+-  width: 2.1336
+-  at:
+-    x: -19.9912
+-    y: -68.9155
+-    heading: 1.1067
+-  v: 0.1036
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1547.jsonl
++  trajectory: 'data: obstacles[id=1547]'
+ - id: cr1549
+   kind: car
+-  length: 5.0292
+-  width: 1.9812
+-  at:
+-    x: 12.4422
+-    y: -16.005
+-    heading: 2.687
+-  v: 0.0
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1549.jsonl
++  trajectory: 'data: obstacles[id=1549]'
+ - id: cr1553
+   kind: car
+-  length: 3.5662
+-  width: 2.0422
+-  at:
+-    x: 0.1403
+-    y: -39.72
+-    heading: 0.7236
+-  v: 6.1387
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1553.jsonl
++  trajectory: 'data: obstacles[id=1553]'
+ - id: cr1554
+   kind: car
+-  length: 4.2977
+-  width: 2.0117
+-  at:
+-    x: 14.5727
+-    y: -34.7806
+-    heading: -0.3063
+-  v: 7.0683
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1554.jsonl
++  trajectory: 'data: obstacles[id=1554]'
+ - id: cr1555
+   kind: car
+-  length: 4.4196
+-  width: 2.1336
+-  at:
+-    x: 21.45
+-    y: 24.1681
+-    heading: 1.0995
+-  v: 13.7465
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1555.jsonl
++  trajectory: 'data: obstacles[id=1555]'
+ - id: cr1562
+   kind: car
+-  length: 5.7912
+-  width: 2.1336
+-  at:
+-    x: 14.4776
+-    y: -12.3811
+-    heading: 2.3162
+-  v: 2.2647
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1562.jsonl
++  trajectory: 'data: obstacles[id=1562]'
+ - id: cr1563
+   kind: car
+-  length: 5.7912
+-  width: 2.1336
+-  at:
+-    x: -20.4954
+-    y: -49.4657
+-    heading: 1.1377
+-  v: 9.7963
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr1563.jsonl
++  trajectory: 'data: obstacles[id=1563]'
+ - id: cr11429
+   kind: car
+-  length: 5.334
+-  width: 2.1336
+-  at:
+-    x: -11.5887
+-    y: -45.195
+-    heading: 1.124
+-  v: 0.0
+   mode: recorded
+-  trajectory: catalog/commonroad/USA_Lanker-1_2_I-1-1/obstacles/cr11429.jsonl
++  trajectory: 'data: obstacles[id=11429]'
+ expect:
+   goal: true
+   collisions: 0

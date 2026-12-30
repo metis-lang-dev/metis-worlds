@@ -1,0 +1,130 @@
+Reason: written by hand on 2026-11-06, before the importer existed, as the case of the run-end rule (the goal window opens after the route's end). Kept because its verdict was measured with it.
+Known fault: ego.goal.time is in steps here; the card format asks for seconds from the start (a tenth of these numbers).
+
+--- a/ZAM_Tjunction-1_310_T-1.yaml
++++ b/ZAM_Tjunction-1_310_T-1.yaml
+@@ -1,10 +1,11 @@
+ card: 2
+ set: regression
+ scenario: ZAM_Tjunction-1_310_T-1
+-title: CommonRoad ZAM_Tjunction-1_310_T-1 (recorded / hand-crafted)
++title: a T-junction left turn whose goal window opens after the route's end (the run-end rule's case)
+ source:
+   suite: commonroad
+-  type: recorded/hand-crafted
++  type: ZAM_Tjunction-1_310_T-1
++  set: recorded
+   code: scenarios/scenarios/recorded/hand-crafted/ZAM_Tjunction-1_310_T-1.xml
+   pin: commonroad-scenarios 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+   license: CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
+@@ -17,11 +18,8 @@
+ patches: []
+ tags:
+ - junction-priority
+-- oncoming-pass
+-- right-before-left
+-- route-following
+-- speed-limit
+ - turning-left
++- route-following
+ exercises: planner route_lane, change_route; the run-end hold
+ map:
+   net: catalog/commonroad/ZAM_Tjunction-1_310_T-1/ZAM_Tjunction-1_310_T-1.net.xml
+@@ -29,82 +27,43 @@
+ dt: 0.1
+ ticks: 1500
+ ego:
+-  v: 3.441
++  v: 3.4414
+   at:
+-    lane: '50195_0'
+-    s: 111.46
+-  route:
+-  - '50195'
+-  - '50203'
++    x: -26.132
++    y: -0.5317
++    heading: 0.0843
+   goal:
+-    region:
+-      lanelets:
+-      - 50209
+-      - 50215
++    lanelets:
++    - 50209
++    - 50215
+     time:
+-    - 14.6
+-    - 14.7
++    - 146.0
++    - 147.0
+     v:
+     - -4.5586
+     - 8.4414
+-exerciser:
+-  skip: 'a CommonRoad map: the exerciser has no net of its own'
++    region: 'data: planning[0].goals[0].polygons'
+ actors:
+ - id: cr1
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 50.6674
+-    y: -3.6787
+-    heading: 2.9413
+-  v: 6.8672
+   mode: recorded
+-  trajectory: catalog/commonroad/ZAM_Tjunction-1_310_T-1/obstacles/cr1.jsonl
++  trajectory: 'data: obstacles[id=1]'
+ - id: cr2
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: -34.0943
+-    y: -1.3058
+-    heading: 0.1093
+-  v: 1.5011
+   mode: recorded
+-  trajectory: catalog/commonroad/ZAM_Tjunction-1_310_T-1/obstacles/cr2.jsonl
++  trajectory: 'data: obstacles[id=2]'
+ - id: cr4
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 5.0073
+-    y: 43.8593
+-    heading: -1.2493
+-  v: 2.0457
+   mode: recorded
+-  trajectory: catalog/commonroad/ZAM_Tjunction-1_310_T-1/obstacles/cr4.jsonl
++  trajectory: 'data: obstacles[id=4]'
+ - id: cr5
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 7.5594
+-    y: 36.2773
+-    heading: -1.239
+-  v: 4.303
+   mode: recorded
+-  trajectory: catalog/commonroad/ZAM_Tjunction-1_310_T-1/obstacles/cr5.jsonl
++  trajectory: 'data: obstacles[id=5]'
+ - id: cr7
+   kind: car
+-  length: 5.0
+-  width: 2.0
+-  at:
+-    x: 58.5115
+-    y: -5.2504
+-    heading: 2.9473
+-  v: 1.7347
+   mode: recorded
+-  trajectory: catalog/commonroad/ZAM_Tjunction-1_310_T-1/obstacles/cr7.jsonl
++  trajectory: 'data: obstacles[id=7]'
+ expect:
+   goal: true
+   collisions: 0
