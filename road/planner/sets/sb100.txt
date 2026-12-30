@@ -1,3 +1,4 @@
+# The same 100 files by hash, with origin and licence: baseline-100.csv (use that; two ids below name other content in the 2020a checkout).
 # sb100: the 100 CommonRoad scenarios of SB-2023's repository (its own test ground), the architect's ruling 2026-11-07.
 # SOURCE: github.com/KochdumperNiklas/MotionPlanner at 5434d0559b85d3d84733d46ee1596cd5338fe549, scenarios/ (cloned on the user's word,
 # 2026-11-07, to /bigdata/datasets/commonroad/sb2023-motionplanner; no licence: bench only, the files stay in the clone).
