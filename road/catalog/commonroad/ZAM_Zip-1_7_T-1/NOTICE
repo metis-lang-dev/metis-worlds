@@ -1,5 +1,18 @@
-CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
-The scenario and its map, converted to a SUMO net and cr.json; the obstacles as the scenario states them.
+CommonRoad scenario ZAM_Zip-1_7_T-1, converted for metis-worlds
+
+SPDX-License-Identifier: BSD-3-Clause
+Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
+Authors: Moritz Klischat
+Data source, as the file states it: Specification-based scenario synthesis
+
+Original: scenarios/recorded/hand-crafted/ZAM_Zip-1_7_T-1.xml
+Repository: https://gitlab.lrz.de/tum-cps/commonroad-scenarios, commit 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+SHA-256: b50fda4e000c49af199306b70b331f54fc89eb3b590444efd2d85e19946978e8
+
+Changes: converted to a SUMO net, cr.json and one file per moving obstacle (cr_convert.py v4; commonroad-sumo 2025.1.4; commonroad-io 2024.3; netconvert 1.18.0).
+Not kept: 2 edges merged by netconvert.
+
+The licence text of the repository:
 
 Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
 

@@ -1,6 +1,20 @@
-This directory holds a SUMO net and data converted from the CommonRoad scenario DEU_Frankfurt-74_11_I-1
-License: BSD 3-Clause (the text below, verbatim from the source's LICENSE at its pin).
-(scenarios/scenarios/interactive/SUMO/DEU_Frankfurt-74_11_I-1/DEU_Frankfurt-74_11_I-1.cr.xml, commonroad-interactive-scenarios 749e342013cc).
+CommonRoad scenario DEU_Frankfurt-74_11_I-1, converted for metis-worlds
+
+SPDX-License-Identifier: BSD-3-Clause
+Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
+Authors: Sebastian Maierhofer, Moritz Klischat
+Data source, as the file states it: Ko-HAF, OpenDRIVE 2 Lanlet converter, SUMO Traffic Simulator
+Underlying data: Ko-HAF project. Terms: not found (no published terms found).
+
+Original: scenarios/interactive/SUMO/DEU_Frankfurt-74_11_I-1/DEU_Frankfurt-74_11_I-1.cr.xml
+Repository: https://gitlab.lrz.de/tum-cps/commonroad-scenarios, commit 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+SHA-256: dea641fc519ca77f9755cd1e29110c91f05050bd6b641f09558f96fe0e026641
+
+Changes: converted to a SUMO net, cr.json and one file per moving obstacle (cr_convert.py v4; commonroad-sumo 2025.1.4; commonroad-io 2024.3; netconvert 1.18.0).
+Not kept: upstream's own SUMO net and routes.
+Changed by metis-worlds in the card: DEU_Frankfurt-74_11_I-1.patch: written by hand on 2026-11-06, before the importer existed, as the case of the frozen obstacles (interactive traffic that SUMO drives). Kept because its verdict was measured with it.
+
+The licence text of the repository:
 
 Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
 

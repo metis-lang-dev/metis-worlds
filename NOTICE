@@ -7,3 +7,9 @@ alfworld/ builds on ALFWorld (https://github.com/alfworld/alfworld, MIT License,
 Mohit Shridhar et al.) and TextWorld (MIT); AI2-THOR is Apache-2.0.
 minihack/ builds on MiniHack (https://github.com/facebookresearch/minihack, Apache-2.0) and NLE
 (https://github.com/facebookresearch/nle, NetHack General Public License).
+road/ contains material of others under their own licences, not the Apache License:
+- road/catalog/commonroad/: scenarios converted from CommonRoad (https://commonroad.in.tum.de, BSD-3-Clause, Copyright 2019 Technical University of Munich,
+  Professorship of Cyber-Physical Systems); each directory's NOTICE names authors, source, underlying data and changes
+- road/catalog/scenario-runner/: cards after CARLA ScenarioRunner (MIT, Copyright (c) 2018 CARLA), see its NOTICE
+- road/maps/: CARLA's towns as SUMO nets (CARLA assets, CC-BY), see its NOTICE
+road/catalog/inventory.csv lists every scenario with its origin, hash and licence.

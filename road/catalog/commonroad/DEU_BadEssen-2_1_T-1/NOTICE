@@ -1,5 +1,19 @@
-CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
-The scenario and its map, converted to a SUMO net and cr.json; the obstacles as the scenario states them.
+CommonRoad scenario DEU_BadEssen-2_1_T-1, converted for metis-worlds
+
+SPDX-License-Identifier: BSD-3-Clause
+Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
+Authors: Edmond Irani Liu, Fabian Höltke, Moritz Klischat
+Data source, as the file states it: Scenario Factory (OpenStreetMaps, SUMO Traffic Simulator)
+Underlying data: (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright. Terms: ODbL-1.0 (https://www.openstreetmap.org/copyright).
+
+Original: scenarios/recorded/scenario-factory/DEU_BadEssen-2_1_T-1.xml
+Repository: https://gitlab.lrz.de/tum-cps/commonroad-scenarios, commit 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+SHA-256: a266f85e3a756d2a6d40eb293da0b4d6a224071074cbf56e71ba4426d9bd8619
+
+Changes: converted to a SUMO net, cr.json and one file per moving obstacle (cr_convert.py v4; commonroad-sumo 2025.1.4; commonroad-io 2024.3; netconvert 1.18.0).
+Not kept: opposite-lane relation of 22 lanelets (in cr.json only); 12 edges merged by netconvert; obstacle kinds motorcycle 1.
+
+The licence text of the repository:
 
 Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
 

@@ -1,5 +1,20 @@
-CommonRoad scenarios, BSD 3-Clause License, Copyright (c) 2019 Technical University of Munich
-The scenario and its map, converted to a SUMO net and cr.json; the obstacles as the scenario states them.
+CommonRoad scenario USA_US101-3_5_T-1, converted for metis-worlds
+
+SPDX-License-Identifier: BSD-3-Clause
+Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
+Authors: Markus Koschi, Moritz Klischat, Lukas Willinger, Alexander Zhu, Lukas Braunstorfer, Stefanie Manzinger, Christian Pek, Sebastian Maierhofer
+Data source, as the file states it: Next Generation Simulation (NGSIM) and OpenStreetMaps (OSM)
+Underlying data: U.S. Department of Transportation Federal Highway Administration, Next Generation Simulation (NGSIM) Vehicle Trajectories and Supporting Data. Terms: CC-BY-SA-3.0 (https://data.transportation.gov/d/8ect-6jqj (its licence field)).
+Underlying data: (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright. Terms: ODbL-1.0 (https://www.openstreetmap.org/copyright).
+
+Original: scenarios/recorded/NGSIM/US101/USA_US101-3_5_T-1.xml
+Repository: https://gitlab.lrz.de/tum-cps/commonroad-scenarios, commit 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+SHA-256: 989d3c388a5c77b29e8e3254c0e2291aa53d40828f061d16be39b8c10d2da9af
+
+Changes: converted to a SUMO net, cr.json and one file per moving obstacle (cr_convert.py v4; commonroad-sumo 2025.1.4; commonroad-io 2024.3; netconvert 1.18.0).
+Not kept: nothing known.
+
+The licence text of the repository:
 
 Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
 

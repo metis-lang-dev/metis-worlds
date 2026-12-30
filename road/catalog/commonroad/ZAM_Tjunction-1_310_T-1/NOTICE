@@ -1,6 +1,19 @@
-This directory holds a SUMO net and data converted from the CommonRoad scenario ZAM_Tjunction-1_310_T-1
-License: BSD 3-Clause (the text below, verbatim from the source's LICENSE at its pin).
-(scenarios/scenarios/recorded/hand-crafted/ZAM_Tjunction-1_310_T-1.xml, commonroad-scenarios 2416dc27faf3).
+CommonRoad scenario ZAM_Tjunction-1_310_T-1, converted for metis-worlds
+
+SPDX-License-Identifier: BSD-3-Clause
+Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
+Authors: Moritz Klischat
+Data source, as the file states it: Specification-based scenario synthesis
+
+Original: scenarios/recorded/hand-crafted/ZAM_Tjunction-1_310_T-1.xml
+Repository: https://gitlab.lrz.de/tum-cps/commonroad-scenarios, commit 2416dc27faf3ee36b6799f42712da72a34a2c8fd
+SHA-256: e0d51f68bbcf19afa7309c966ce1a5bf3078e76ecfe66ec5514139670fefa49b
+
+Changes: converted to a SUMO net, cr.json and one file per moving obstacle (cr_convert.py v4; commonroad-sumo 2025.1.4; commonroad-io 2024.3; netconvert 1.18.0).
+Not kept: opposite-lane relation of 12 lanelets (in cr.json only); 6 edges merged by netconvert.
+Changed by metis-worlds in the card: ZAM_Tjunction-1_310_T-1.patch: written by hand on 2026-11-06, before the importer existed, as the case of the run-end rule (the goal window opens after the route's end). Kept because its verdict was measured with it.
+
+The licence text of the repository:
 
 Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.
 

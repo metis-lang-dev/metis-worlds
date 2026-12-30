@@ -1,0 +1,49 @@
+{
+ "sources": {
+  "commonroad-scenarios": {
+   "url": "https://gitlab.lrz.de/tum-cps/commonroad-scenarios",
+   "commit": "2416dc27faf3ee36b6799f42712da72a34a2c8fd",
+   "spdx": "BSD-3-Clause",
+   "copyright": "Copyright 2019 Technical University of Munich, Professorship of Cyber-Physical Systems.",
+   "text": "licenses/commonroad-scenarios.txt",
+   "sha256": "840f4024924b5b988968f259f30a0cca5a822d5207c08da0bb61bc04a90d7753"
+  },
+  "scenario_runner": {
+   "url": "https://github.com/carla-simulator/scenario_runner",
+   "commit": "94ff3b8af752bad2b9d464ad5105868906aa34c0",
+   "spdx": "MIT",
+   "copyright": "Copyright (c) 2018 CARLA",
+   "text": "licenses/scenario-runner.txt",
+   "sha256": "568c8ac48b17add464366fa990538fdcc867374ea7db219042ab6595c81c7365"
+  },
+  "carla": {
+   "url": "https://github.com/carla-simulator/carla",
+   "spdx": "LicenseRef-CARLA-assets-CC-BY",
+   "copyright": "CARLA project, Computer Vision Center (CVC) at the Universitat Autonoma de Barcelona (UAB)",
+   "note": "CARLA's README: 'CARLA specific assets are distributed under CC-BY License'. It names no version of CC-BY."
+  },
+  "metis-worlds": {
+   "url": "https://github.com/metis-lang-dev/metis-worlds",
+   "spdx": "Apache-2.0",
+   "copyright": "Copyright 2026 Robofortis"
+  }
+ },
+ "data": [
+  {"match": "NGSIM", "name": "NGSIM trajectories, U.S. Department of Transportation", "terms": "CC-BY-SA-3.0",
+   "credit": "U.S. Department of Transportation Federal Highway Administration, Next Generation Simulation (NGSIM) Vehicle Trajectories and Supporting Data",
+   "from": "https://data.transportation.gov/d/8ect-6jqj (its licence field)"},
+  {"match": "OpenStreetMap|OSM", "name": "OpenStreetMap", "terms": "ODbL-1.0", "credit": "(c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
+   "from": "https://www.openstreetmap.org/copyright"},
+  {"match": "Ko-HAF", "name": "Ko-HAF map", "terms": "not found", "credit": "Ko-HAF project", "from": "no published terms found"},
+  {"match": "Bing Maps", "name": "Bing Maps", "terms": "not found", "credit": "Microsoft Bing Maps", "from": "use for traced maps not checked"},
+  {"match": "Technische Hochschule Ingolstadt", "name": "Technische Hochschule Ingolstadt, bicycle data", "terms": "not found", "credit": "Technische Hochschule Ingolstadt", "from": "no published terms found"},
+  {"match": "BMW CAR@TUM", "name": "BMW CAR@TUM", "terms": "not found", "credit": "BMW CAR@TUM", "from": "no published terms found"}
+ ],
+ "gaps": {
+  "ZAM_Ramp-1_1-T-1": "the stored net is from before the converter's speed fix (its lanes have speed 0): a conversion gives another net; rebuild it and measure the card again",
+  "DEU_Frankfurt-11_3_I-1": "none of the hash seeds 0-400 gives the stored net: a conversion gives other edge types and speeds; rebuild it and measure the card again",
+  "Town15": "the OpenDRIVE original is not at hand: its hash is missing",
+  "Town05": "the stored net has parking lanes at 1.39 m/s: lane_speeds.py was not run on it",
+  "Town07": "the stored net has parking lanes at 1.39 m/s: lane_speeds.py was not run on it"
+ }
+}
