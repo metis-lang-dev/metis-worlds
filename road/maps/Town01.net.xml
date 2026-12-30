@@ -1,27 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<!-- generated on 2026-11-05 09:48:21 by Eclipse SUMO netconvert Version 1.18.0
-<configuration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/netconvertConfiguration.xsd">
-
-    <input>
-        <opendrive-files value="/bigdata/simulators/carla/CarlaUE4/Content/Carla/Maps/OpenDrive/Town01.xodr"/>
-    </input>
-
-    <output>
-        <output-file value="/home/axadmin/repo/perotheia-packages/.wt/worlds-lane-speeds/road/maps/Town01.net.xml"/>
-    </output>
-
-    <junctions>
-        <no-turnarounds.except-deadend value="true"/>
-    </junctions>
-
-    <report>
-        <no-warnings value="true"/>
-    </report>
-
-</configuration>
--->
-
 <net version="1.16" junctionCornerDetail="5" rectangularLaneCut="true" limitTurnSpeed="5.50" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/net_file.xsd">
 
     <location netOffset="0.06,328.61" convBoundary="0.00,0.00,394.44,328.66" origBoundary="0.000000,0.000000,0.000000,0.000000" projParameter="+proj=tmerc +lat_0=0 +lon_0=0 +k=1 +x_0=0 +y_0=0 +datum=WGS84 +units=m +geoidgrids=egm96_15.gtx +vunits=m +no_defs "/>
