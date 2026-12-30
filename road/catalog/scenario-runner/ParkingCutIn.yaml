@@ -2,7 +2,8 @@ card: 2
 scenario: ParkingCutIn
 title: a car parked at the side pulls out into the ego's lane at 20 km/h just as the ego arrives
 source: {suite: lb2, type: ParkingCutIn, code: srunner/scenarios/parking_cut_in.py:26, pin: scenario_runner v0.9.16 94ff3b8af752, license: "CARLA scenario_runner, MIT License, Copyright (c) 2018 CARLA", portable: true}
-patches: []
+patches:
+  - {what: "the start and the parked cars on SUMO", from: "the trigger pose, cars at 28 and 35 m", to: "the ego from its edge's start, cars at 48 and 55 m", why: "the ego must settle at cruise speed before the trigger; first noted in this card's comments", by: road catalog, date: 2026-11-06}
 tags: [cut-in, parking]
 exercises: responder brake_lon; planner brake_follow
 map: {town: Town03}

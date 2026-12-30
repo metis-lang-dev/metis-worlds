@@ -2,7 +2,8 @@ card: 2
 scenario: ParkedObstacle
 title: a car parked half in the ego's lane with its hazards on, distance m ahead; pass it by a lane change
 source: {suite: lb2, type: ParkedObstacle, code: srunner/scenarios/route_obstacles.py:301, pin: scenario_runner v0.9.16 94ff3b8af752, license: "CARLA scenario_runner, MIT License, Copyright (c) 2018 CARLA", portable: true}
-patches: []
+patches:
+  - {what: "the distance to the obstacle on SUMO", from: "the parameter as drawn", to: "at most the free run minus 66 m", why: "the obstacle must stand before the site's junction; first noted in this card's comments", by: road catalog, date: 2026-11-06}
 tags: [obstacle-static, lane-change]
 exercises: planner change (past a stopped lead), brake_follow
 map: {town: Town03}

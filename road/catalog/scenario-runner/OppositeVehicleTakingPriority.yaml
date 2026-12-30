@@ -2,7 +2,8 @@ card: 2
 scenario: OppositeVehicleTakingPriority
 title: at an unsignalled junction a car from the side road takes the ego's priority at 60 km/h, timed to the ego
 source: {suite: lb2, type: OppositeVehicleTakingPriority, code: srunner/scenarios/opposite_vehicle_taking_priority.py:256, pin: scenario_runner v0.9.16 94ff3b8af752, license: "CARLA scenario_runner, MIT License, Copyright (c) 2018 CARLA", portable: true}
-patches: []
+patches:
+  - {what: "the ego's start on SUMO", from: "the trigger pose, 14-23 m before the junction", to: "60 m further back", why: "at the pose the ego is inside the 2.2 s trigger at once; first noted in this card's comments", by: road catalog, date: 2026-11-06}
 tags: [junction-priority]
 exercises: planner brake_cross; responder brake_lon
 map: {town: Town03}

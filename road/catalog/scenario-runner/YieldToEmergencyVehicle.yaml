@@ -2,7 +2,8 @@ card: 2
 scenario: YieldToEmergencyVehicle
 title: an emergency vehicle closes from behind at the ego's speed + 25 m/s; free the lane
 source: {suite: lb2, type: YieldToEmergencyVehicle, code: srunner/scenarios/yield_to_emergency_vehicle.py, pin: scenario_runner v0.9.16 94ff3b8af752, license: "CARLA scenario_runner, MIT License, Copyright (c) 2018 CARLA", portable: true}
-patches: []
+patches:
+  - {what: "the emergency vehicle's distance", from: "140 m", to: "110 m", why: "the longest that fits the site's straight at the source's speed; first noted in this card's comments", by: road catalog, date: 2026-11-06}
 tags: [emergency-vehicle, lane-change]
 exercises: "none: a gap (no rule yields to a vehicle from behind; nina's triage row 38): the family should fail here"
 map: {town: Town03}
